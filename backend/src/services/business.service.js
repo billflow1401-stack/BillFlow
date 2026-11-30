@@ -22,9 +22,23 @@ const updateBusinessProfile = async (businessId, updateData) => {
   delete updateData.createdAt;
   delete updateData.updatedAt;
 
+  // Flatten invoiceSettings keys so partial updates preserve sibling preferences (prefix, template, accentColor, notes)
+  const updatePayload = {};
+  for (const [key, value] of Object.entries(updateData)) {
+    if (key === 'invoiceSettings' && value && typeof value === 'object' && !Array.isArray(value)) {
+      for (const [subKey, subValue] of Object.entries(value)) {
+        if (subValue !== undefined) {
+          updatePayload[`invoiceSettings.${subKey}`] = subValue;
+        }
+      }
+    } else {
+      updatePayload[key] = value;
+    }
+  }
+
   const business = await Business.findByIdAndUpdate(
     businessId,
-    { $set: updateData },
+    { $set: updatePayload },
     { returnDocument: 'after', runValidators: true }
   );
 

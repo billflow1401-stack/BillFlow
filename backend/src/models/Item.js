@@ -19,12 +19,6 @@ const itemSchema = new mongoose.Schema({
   sku: { type: String, trim: true },
   unit: { type: String, trim: true },
   hsnSac: { type: String, trim: true },
-  taxConfigId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'TaxConfig',
-    default: null,
-    index: true
-  },
   unitPrice: {
     type: mongoose.Schema.Types.Decimal128,
     required: [true, 'Selling price is required'],
@@ -41,13 +35,11 @@ const itemSchema = new mongoose.Schema({
     type: Number,
     min: 0,
     default: null
-    // Will be required by Phase 8 GST engine
   },
   taxType: {
     type: String,
     enum: ['Inclusive', 'Exclusive'],
     default: null
-    // Will be required by Phase 8 GST engine
   },
   currentStock: {
     type: Number,

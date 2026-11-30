@@ -1,12 +1,20 @@
 import React, { useEffect } from 'react';
 
+const sizeToMaxWidth = {
+  sm: 'max-w-md',
+  md: 'max-w-lg',
+  lg: 'max-w-2xl',
+  xl: 'max-w-4xl',
+};
+
 const Modal = ({
   isOpen,
   onClose,
   title,
   subtitle,
   children,
-  maxWidth = 'max-w-2xl',
+  size,
+  maxWidth,
   className = '',
 }) => {
   useEffect(() => {
@@ -25,28 +33,30 @@ const Modal = ({
 
   if (!isOpen) return null;
 
+  const resolvedMaxWidth = maxWidth || (size && sizeToMaxWidth[size]) || 'max-w-2xl';
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overflow-x-hidden bg-gray-900/50 backdrop-blur-xs p-4 sm:p-6 transition-all duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overflow-x-hidden bg-slate-950/60 backdrop-blur-xs p-4 sm:p-6 transition-opacity duration-200"
       aria-labelledby="modal-title"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
     >
       <div
-        className={`relative bg-white rounded-2xl shadow-xl border border-gray-200/90 w-full ${maxWidth} max-h-[90vh] flex flex-col overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150 ${className}`}
+        className={`relative bg-white rounded-2xl shadow-[0_25px_50px_-12px_rgba(15,23,42,0.28)] border border-slate-200/90 w-full ${resolvedMaxWidth} max-h-[90vh] flex flex-col overflow-hidden my-auto bf-modal-in ${className}`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-6 py-4.5 border-b border-gray-100 bg-gray-50/50">
+        <div className="flex items-center justify-between px-6 py-4.5 border-b border-slate-100 bg-slate-50/70">
           <div>
-            <h3 className="text-base font-semibold text-gray-900 tracking-tight" id="modal-title">
+            <h3 className="text-base font-bold text-slate-900 tracking-tight" id="modal-title">
               {title}
             </h3>
-            {subtitle && <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>}
+            {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"
-            className="text-gray-400 hover:text-gray-600 hover:bg-gray-100 p-1.5 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 p-1.5 rounded-xl transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
             onClick={onClose}
             aria-label="Close modal"
           >

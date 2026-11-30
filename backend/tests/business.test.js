@@ -170,6 +170,58 @@ test('Phase 5 — Business Profile', async (t) => {
     assert.strictEqual(invalidPanRes.status, 400, 'Invalid PAN should return 400');
 
     // ===========================
+    // 8. Visual Invoice Template Studio settings persist and validate enums
+    // ===========================
+    const tplRes = await fetch(`${BASE}/business/profile`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        invoiceSettings: {
+          template: 'compact_thermal',
+          accentColor: 'emerald'
+        }
+      })
+    });
+    const tplData = await tplRes.json();
+    assert.strictEqual(tplRes.status, 200, 'Updating invoice template settings should succeed');
+    assert.strictEqual(tplData.data.business.invoiceSettings.template, 'compact_thermal');
+    assert.strictEqual(tplData.data.business.invoiceSettings.accentColor, 'emerald');
+    assert.strictEqual(tplData.data.business.invoiceSettings.prefix, 'BIZ-', 'Partial invoiceSettings update must preserve prefix');
+
+    const invalidTplRes = await fetch(`${BASE}/business/profile`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ invoiceSettings: { template: 'unknown_theme' } })
+    });
+    assert.strictEqual(invalidTplRes.status, 400, 'Invalid template enum should return 400');
+
+    // ===========================
+    // 9. UPI ID (VPA) persistence and validation
+    // ===========================
+    const upiRes = await fetch(`${BASE}/business/profile`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        bankDetails: {
+          bankName: 'State Bank',
+          accountNumber: '1234567890',
+          ifsc: 'SBIN0000001',
+          upiId: 'merchant@okicici'
+        }
+      })
+    });
+    const upiData = await upiRes.json();
+    assert.strictEqual(upiRes.status, 200, 'Valid UPI ID should return 200');
+    assert.strictEqual(upiData.data.business.bankDetails.upiId, 'merchant@okicici');
+
+    const invalidUpiRes = await fetch(`${BASE}/business/profile`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ bankDetails: { upiId: 'not-a-valid-vpa' } })
+    });
+    assert.strictEqual(invalidUpiRes.status, 400, 'Invalid UPI ID format should return 400');
+
+    // ===========================
     // CLEANUP
     // ===========================
     const User = require('../src/models/User');

@@ -41,12 +41,27 @@ const businessSchema = new mongoose.Schema({
       match: [/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Invalid IFSC format']
     },
     branchName: { type: String, trim: true },
-    accountName: { type: String, trim: true }
+    accountName: { type: String, trim: true },
+    upiId: {
+      type: String,
+      trim: true,
+      match: [/^$|^[a-zA-Z0-9._-]{2,100}@[a-zA-Z][a-zA-Z0-9.-]{1,64}$/, 'Invalid UPI ID format']
+    }
   },
   invoiceSettings: {
     prefix: { type: String, default: 'INV-', trim: true },
     defaultDueDays: { type: Number, default: 7 },
-    notes: { type: String, trim: true }
+    notes: { type: String, trim: true },
+    template: {
+      type: String,
+      enum: ['executive_minimal', 'classic_enterprise', 'compact_thermal'],
+      default: 'executive_minimal'
+    },
+    accentColor: {
+      type: String,
+      enum: ['indigo', 'slate', 'emerald', 'amber', 'rose'],
+      default: 'indigo'
+    }
   },
   signature: {
     url: { type: String, trim: true },

@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import AppLayout from './components/layout/AppLayout';
+import Spinner from './components/ui/Spinner';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
@@ -21,11 +22,20 @@ const GSTReport = lazy(() => import('./pages/GSTReport'));
 const InvoiceVerificationPage = lazy(() => import('./pages/InvoiceVerificationPage'));
 import './App.css';
 
+const PageFallback = () => (
+  <div className="flex flex-col h-screen w-full items-center justify-center bg-[#F8FAFC] gap-3">
+    <div className="w-11 h-11 rounded-2xl bg-indigo-600/10 border border-indigo-200/80 flex items-center justify-center shadow-xs">
+      <Spinner size="md" />
+    </div>
+    <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Loading BillFlow-Pro</span>
+  </div>
+);
+
 function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Suspense fallback={<div className="flex h-screen w-full items-center justify-center text-gray-500">Loading...</div>}>
+        <Suspense fallback={<PageFallback />}>
           <Routes>
             {/* Public Online Verification Portal (Accessible by anyone, QR scanning, auditors) */}
             <Route path="/verify" element={<InvoiceVerificationPage />} />
@@ -34,7 +44,7 @@ function App() {
             {/* Auth Pages */}
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
-            
+
             {/* Application Shell Pages */}
             <Route path="/dashboard" element={<ProtectedRoute><AppLayout><DashboardPage /></AppLayout></ProtectedRoute>} />
             <Route path="/business-profile" element={<ProtectedRoute><AppLayout><BusinessProfilePage /></AppLayout></ProtectedRoute>} />
@@ -47,11 +57,11 @@ function App() {
             <Route path="/reports" element={<ProtectedRoute><AppLayout><Reports /></AppLayout></ProtectedRoute>} />
             <Route path="/reports/sales" element={<ProtectedRoute><AppLayout><SalesReport /></AppLayout></ProtectedRoute>} />
             <Route path="/reports/gst" element={<ProtectedRoute><AppLayout><GSTReport /></AppLayout></ProtectedRoute>} />
-            
+
             {/* Standalone / Document Pages */}
             <Route path="/invoices/new" element={<ProtectedRoute><InvoiceCreatePage /></ProtectedRoute>} />
             <Route path="/invoices/:id" element={<ProtectedRoute><InvoiceViewPage /></ProtectedRoute>} />
-            
+
             <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
         </Suspense>

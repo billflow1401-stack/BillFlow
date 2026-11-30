@@ -10,7 +10,8 @@ import QRCode from 'qrcode';
 const DigitalSignatureSeal = ({
   businessSnapshot = {},
   invoice = {},
-  compact = false
+  compact = false,
+  template = 'executive_minimal',
 }) => {
   const businessName = businessSnapshot.name || 'Company Name';
   const signerName = businessSnapshot.signature?.signerName || businessSnapshot.ownerName || businessName;
@@ -74,7 +75,11 @@ const DigitalSignatureSeal = ({
   }, [verificationCode]);
 
   return (
-    <div className={`pt-6 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-end gap-6 print:flex-row print:justify-between print:items-end print:break-inside-avoid print:page-break-inside-avoid ${compact ? 'mt-6' : 'mt-10'}`}>
+    <div className={`${
+      template === 'classic_enterprise'
+        ? `pt-4 border border-slate-300 p-4 bg-white ${compact ? 'mt-4' : 'mt-6'}`
+        : `pt-6 border-t border-slate-200 ${compact ? 'mt-6' : 'mt-10'}`
+    } flex flex-col sm:flex-row justify-between items-end gap-6 print:flex-row print:justify-between print:items-end print:break-inside-avoid print:page-break-inside-avoid`}>
       {/* Left: Authentic Document Certification Notice & Scannable QR Code */}
       <div className="flex items-center gap-3.5 max-w-md">
         {qrDataUrl && (

@@ -15,7 +15,7 @@ const roundQty = (val) => Math.round(val * 100) / 100;
  */
 const getInventoryList = async (businessId) => {
   const products = await Item.find({ businessId, type: 'Product' })
-    .select('name sku unit currentStock lowStockThreshold isActive')
+    .select('name description sku unit currentStock lowStockThreshold isActive')
     .sort({ name: 1 });
 
   return products.map(p => {
@@ -28,6 +28,7 @@ const getInventoryList = async (businessId) => {
     return {
       _id: p._id,
       name: p.name,
+      description: p.description,
       sku: p.sku,
       unit: p.unit,
       currentStock: stock,
@@ -54,6 +55,7 @@ const getItemInventory = async (businessId, itemId) => {
   return {
     _id: item._id,
     name: item.name,
+    description: item.description,
     sku: item.sku,
     unit: item.unit,
     currentStock: stock,

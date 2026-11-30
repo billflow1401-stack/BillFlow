@@ -3,7 +3,6 @@ import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import { formatCurrency, formatDate } from '../utils/formatters';
-import { Card } from '../components/ui/Card';
 import { Table, Thead, Tbody, Tr, Th, Td } from '../components/ui/Table';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
@@ -75,7 +74,6 @@ const DashboardPage = () => {
         }
         window.URL.revokeObjectURL(url);
       }, 1000);
-
     } catch (err) {
       alert(err.message || 'Error downloading PDF');
     } finally {
@@ -90,93 +88,210 @@ const DashboardPage = () => {
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   };
 
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  };
+
   const renderKPIs = () => {
     if (!data) return null;
     const { kpis } = data;
 
     const salesNum = Number(kpis.salesTotal) || 0;
     const paidNum = Number(kpis.paidTotal) || 0;
+    const outstandingNum = Number(kpis.outstandingAmount) || 0;
+    const taxNum = Number(kpis.taxTotal) || 0;
     const collectionPercent = salesNum > 0 ? Math.min(100, Math.round((paidNum / salesNum) * 100)) : 100;
+    const taxSharePercent = salesNum > 0 ? Math.min(100, Math.round((taxNum / salesNum) * 100)) : 0;
 
     const metrics = [
       {
         label: 'Monthly Sales',
         value: formatCurrency(kpis.salesTotal),
-        badgeText: `${kpis.invoiceCount} ${kpis.invoiceCount === 1 ? 'Invoice' : 'Invoices'}`,
-        badgeColor: 'bg-indigo-50 text-indigo-700 border-indigo-100',
-        iconBg: 'bg-indigo-500/10 text-indigo-600',
+        subtext: `${kpis.invoiceCount} ${kpis.invoiceCount === 1 ? 'Invoice' : 'Invoices'} issued`,
+        accentBar: 'from-indigo-500 to-violet-500',
+        badgeColor: 'bg-indigo-50 text-indigo-700 ring-indigo-200/80',
+        iconBg: 'bg-indigo-50 text-indigo-600 border-indigo-100',
+        progress: 100,
+        progressColor: 'bg-indigo-500',
         icon: (
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         ),
       },
       {
         label: 'Collected Payments',
         value: formatCurrency(kpis.paidTotal),
-        badgeText: `${collectionPercent}% Collected`,
-        badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-100',
-        iconBg: 'bg-emerald-500/10 text-emerald-600',
+        subtext: `${collectionPercent}% realization rate`,
+        accentBar: 'from-emerald-500 to-teal-500',
+        badgeColor: 'bg-emerald-50 text-emerald-700 ring-emerald-200/80',
+        iconBg: 'bg-emerald-50 text-emerald-600 border-emerald-100',
+        progress: collectionPercent,
+        progressColor: 'bg-emerald-500',
         icon: (
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         ),
       },
       {
         label: 'Outstanding Balance',
         value: formatCurrency(kpis.outstandingAmount),
-        badgeText: Number(kpis.outstandingAmount) > 0 ? 'Pending' : 'All Settled',
-        badgeColor: Number(kpis.outstandingAmount) > 0 ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-slate-50 text-slate-600 border-slate-200',
-        iconBg: Number(kpis.outstandingAmount) > 0 ? 'bg-amber-500/10 text-amber-600' : 'bg-slate-100 text-slate-500',
-        valueClass: Number(kpis.outstandingAmount) > 0 ? 'text-amber-900' : 'text-slate-900',
+        subtext: outstandingNum > 0 ? 'Pending receivables' : 'All bills settled',
+        accentBar: outstandingNum > 0 ? 'from-amber-500 to-orange-500' : 'from-slate-300 to-slate-400',
+        badgeColor: outstandingNum > 0 ? 'bg-amber-50 text-amber-800 ring-amber-200/80' : 'bg-slate-100 text-slate-600 ring-slate-200',
+        iconBg: outstandingNum > 0 ? 'bg-amber-50 text-amber-600 border-amber-100' : 'bg-slate-50 text-slate-500 border-slate-200',
+        valueClass: outstandingNum > 0 ? 'text-amber-900' : 'text-slate-900',
+        progress: salesNum > 0 ? Math.min(100, Math.round((outstandingNum / salesNum) * 100)) : 0,
+        progressColor: outstandingNum > 0 ? 'bg-amber-500' : 'bg-slate-300',
         icon: (
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         ),
       },
       {
         label: 'GST Collected',
         value: formatCurrency(kpis.taxTotal),
-        badgeText: 'Tax Liability',
-        badgeColor: 'bg-sky-50 text-sky-700 border-sky-100',
-        iconBg: 'bg-sky-500/10 text-sky-600',
+        subtext: `${taxSharePercent}% of monthly sales`,
+        accentBar: 'from-sky-500 to-cyan-500',
+        badgeColor: 'bg-sky-50 text-sky-700 ring-sky-200/80',
+        iconBg: 'bg-sky-50 text-sky-600 border-sky-100',
+        progress: taxSharePercent,
+        progressColor: 'bg-sky-500',
         icon: (
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
           </svg>
         ),
       },
     ];
 
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {metrics.map((m, idx) => (
           <div
             key={idx}
-            className="p-5 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between hover:border-slate-300 hover:shadow-sm transition-all"
+            className="group relative bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] hover:shadow-[0_4px_16px_rgba(15,23,42,0.07)] hover:border-slate-300/90 transition-all duration-200 overflow-hidden p-5 flex flex-col justify-between"
           >
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            {/* Top gradient accent hairline */}
+            <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${m.accentBar} opacity-85`} />
+
+            <div className="flex items-start justify-between mb-4">
+              <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
                 {m.label}
               </span>
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${m.iconBg}`}>
+              <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${m.iconBg}`}>
                 {m.icon}
               </div>
             </div>
+
             <div>
-              <p className={`text-2xl font-bold tracking-tight tabular-nums ${m.valueClass || 'text-slate-900'}`}>
+              <p className={`text-2xl font-extrabold tracking-tight tabular-nums ${m.valueClass || 'text-slate-900'}`}>
                 {m.value}
               </p>
-              <div className="mt-2.5">
-                <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${m.badgeColor}`}>
-                  {m.badgeText}
+
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ring-1 ring-inset ${m.badgeColor}`}>
+                  {m.subtext}
                 </span>
+              </div>
+
+              {/* Micro visualization track */}
+              <div className="mt-3 w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${m.progressColor}`}
+                  style={{ width: `${Math.max(4, m.progress)}%` }}
+                />
               </div>
             </div>
           </div>
         ))}
+      </div>
+    );
+  };
+
+  const renderCashflowVisualizer = () => {
+    if (!data) return null;
+    const { kpis } = data;
+    const salesNum = Number(kpis.salesTotal) || 0;
+    const paidNum = Number(kpis.paidTotal) || 0;
+    const outstandingNum = Number(kpis.outstandingAmount) || 0;
+    const taxNum = Number(kpis.taxTotal) || 0;
+
+    if (salesNum <= 0) return null;
+
+    const paidPct = Math.min(100, Math.round((paidNum / salesNum) * 100));
+    const pendingPct = Math.max(0, 100 - paidPct);
+
+    return (
+      <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] p-5 sm:p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 tracking-tight flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-indigo-600" />
+              <span>Monthly Cashflow &amp; Receivables Mix</span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Collected settlements vs. outstanding dues and embedded tax component
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <div className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
+              <span className="font-semibold text-slate-700">Collected ({paidPct}%)</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-amber-400" />
+              <span className="font-semibold text-slate-700">Pending ({pendingPct}%)</span>
+            </div>
+            <Link to="/reports/sales" className="text-indigo-600 hover:text-indigo-800 font-semibold">
+              Full Analytics &rarr;
+            </Link>
+          </div>
+        </div>
+
+        {/* Stacked Bar */}
+        <div className="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden flex p-0.5 border border-slate-200/70">
+          {paidPct > 0 && (
+            <div
+              className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-500"
+              style={{ width: `${paidPct}%` }}
+              title={`Collected: ${formatCurrency(paidNum)}`}
+            />
+          )}
+          {pendingPct > 0 && (
+            <div
+              className="h-full bg-gradient-to-r from-amber-400 to-orange-400 rounded-full transition-all duration-500 ml-0.5"
+              style={{ width: `${Math.max(2, pendingPct)}%` }}
+              title={`Pending: ${formatCurrency(outstandingNum)}`}
+            />
+          )}
+        </div>
+
+        <div className="grid grid-cols-3 gap-4 mt-4 pt-3.5 border-t border-slate-100 text-xs">
+          <div>
+            <span className="text-slate-400 font-medium block">Realized Inflows</span>
+            <span className="font-mono font-bold text-emerald-700 text-sm tabular-nums mt-0.5 block">
+              {formatCurrency(paidNum)}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-400 font-medium block">Receivables Aging</span>
+            <span className="font-mono font-bold text-amber-700 text-sm tabular-nums mt-0.5 block">
+              {formatCurrency(outstandingNum)}
+            </span>
+          </div>
+          <div className="text-right sm:text-left">
+            <span className="text-slate-400 font-medium block">GST Tax Component</span>
+            <span className="font-mono font-bold text-indigo-700 text-sm tabular-nums mt-0.5 block">
+              {formatCurrency(taxNum)}
+            </span>
+          </div>
+        </div>
       </div>
     );
   };
@@ -189,38 +304,39 @@ const DashboardPage = () => {
     const totalBalance = data.kpis?.overdueRemindersBalance || '0.00';
 
     return (
-      <div className="bg-white rounded-2xl border border-amber-200/90 shadow-xs overflow-hidden mb-6">
-        {/* Clean Header - No verbose or ugly descriptions */}
-        <div className="px-5 py-4 bg-amber-50/50 border-b border-amber-100 flex items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl border border-amber-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(245,158,11,0.06)] overflow-hidden">
+        <div className="px-5 py-4 bg-gradient-to-r from-amber-50/90 to-orange-50/40 border-b border-amber-200/70 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-700 flex items-center justify-center shrink-0">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-300/60 text-amber-700 flex items-center justify-center shrink-0">
+              <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
             </div>
-            <div className="flex items-center gap-2.5">
-              <h3 className="text-sm font-bold text-slate-900">Payment Reminders</h3>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-200">
-                {reminders.length} Unpaid
-              </span>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-bold text-slate-900">Payment Recovery &amp; Reminders</h3>
+                <Badge variant="warning" size="xs" dot>
+                  {reminders.length} Unpaid
+                </Badge>
+              </div>
+              <p className="text-xs text-amber-900/70 mt-0.5">Invoices unsettled for 7+ days requiring follow-up</p>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="text-xs font-bold text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-amber-200 shadow-2xs">
+            <span className="text-xs font-mono font-bold text-amber-950 bg-white px-3 py-1 rounded-xl border border-amber-200 shadow-2xs tabular-nums">
               {formatCurrency(totalBalance)} Due
             </span>
             <Link
               to="/invoices"
-              className="text-xs font-semibold text-amber-900 hover:text-amber-950 hover:underline"
+              className="text-xs font-bold text-amber-900 hover:text-amber-950 hover:underline"
             >
-              View Invoices &rarr;
+              View All &rarr;
             </Link>
           </div>
         </div>
 
-        {/* Reminders List */}
-        <Table className="border-0 shadow-none rounded-none">
+        <Table containerClassName="border-0 shadow-none rounded-none">
           <Thead>
             <Tr hover={false}>
               <Th>Invoice #</Th>
@@ -240,7 +356,6 @@ const DashboardPage = () => {
               const invoiceNum = r.invoiceNumber || 'INV';
               const verCode = r.verificationCode;
 
-              // Automatically resolve public live domain so links work on customer mobile phones
               const isLocal = typeof window !== 'undefined' && (
                 window.location.hostname === 'localhost' ||
                 window.location.hostname === '127.0.0.1' ||
@@ -250,13 +365,11 @@ const DashboardPage = () => {
                 ? 'https://billflow-frontend-xsox.onrender.com'
                 : window.location.origin;
 
-              // Include verification code so multi-business invoice numbers (e.g. INV-0006) resolve with 100% precision
               const receiptUrl = verCode
                 ? `${publicDomain}/verify/${encodeURIComponent(invoiceNum)}?code=${encodeURIComponent(verCode)}`
                 : `${publicDomain}/verify/${encodeURIComponent(invoiceNum)}`;
 
-              // Clean, robust formatting without fragile 4-byte surrogate emojis that corrupt into 
-              const waMessage = 
+              const waMessage =
 `*PAYMENT REMINDER*
 
 Dear *${r.customerName}*,
@@ -285,7 +398,7 @@ Thank you for your business!
               const waText = encodeURIComponent(waMessage);
 
               return (
-                <Tr key={r._id} className="hover:bg-amber-50/20">
+                <Tr key={r._id} className="hover:bg-amber-50/30">
                   <Td className="font-semibold text-slate-900 font-mono text-xs">
                     <Link
                       to={`/invoices/${r._id}`}
@@ -295,8 +408,8 @@ Thank you for your business!
                     </Link>
                   </Td>
                   <Td>
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-slate-900 text-sm truncate max-w-[170px]">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-semibold text-slate-900 text-sm truncate max-w-[160px]">
                         {r.customerName}
                       </span>
                       {cleanPhone.length >= 10 && (
@@ -304,7 +417,7 @@ Thank you for your business!
                           href={`https://wa.me/${waNumber}?text=${waText}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200 font-semibold transition-colors"
+                          className="inline-flex items-center gap-1 text-[11px] text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-lg border border-emerald-200 font-semibold transition-colors"
                           title="Send WhatsApp payment reminder"
                         >
                           <svg className="w-3 h-3 fill-current text-emerald-600" viewBox="0 0 24 24">
@@ -315,15 +428,15 @@ Thank you for your business!
                       )}
                     </div>
                     {r.customerPhone && (
-                      <span className="text-[11px] text-slate-500 block mt-0.5">
+                      <span className="text-[11px] font-mono text-slate-500 block mt-0.5">
                         {r.customerPhone}
                       </span>
                     )}
                   </Td>
                   <Td>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-100">
-                      {r.daysElapsed}d ago
-                    </span>
+                    <Badge variant="danger" size="xs">
+                      {r.daysElapsed}d overdue
+                    </Badge>
                   </Td>
                   <Td>
                     <Badge
@@ -335,14 +448,14 @@ Thank you for your business!
                     </Badge>
                   </Td>
                   <Td align="right">
-                    <span className="text-sm font-bold text-rose-700 tabular-nums">
+                    <span className="text-sm font-mono font-bold text-rose-700 tabular-nums">
                       {formatCurrency(r.balanceDue)}
                     </span>
                   </Td>
                   <Td align="right">
                     <Link
                       to={`/invoices/${r._id}`}
-                      className="inline-flex items-center px-3 py-1 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg shadow-2xs transition-colors"
+                      className="inline-flex items-center px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-indigo-600 rounded-xl shadow-2xs transition-colors whitespace-nowrap"
                     >
                       Settle &rarr;
                     </Link>
@@ -362,14 +475,14 @@ Thank you for your business!
 
     if (invoices.length === 0) {
       return (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-10 text-center">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3">
+        <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-12 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center mx-auto mb-3.5">
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
           </div>
-          <h3 className="text-sm font-bold text-slate-900">No Invoices Yet</h3>
-          <p className="text-xs text-slate-500 mt-1 mb-4">Start generating fast GST bills for your customers.</p>
+          <h3 className="text-base font-bold text-slate-900">No Invoices Issued Yet</h3>
+          <p className="text-xs text-slate-500 mt-1 mb-5 max-w-xs mx-auto">Issue your first GST-compliant or counter sale invoice to populate live metrics.</p>
           <Link to="/invoices/new">
             <Button size="sm">Create First Invoice</Button>
           </Link>
@@ -378,24 +491,22 @@ Thank you for your business!
     }
 
     return (
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+      <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4">
           <div>
             <h3 className="text-base font-bold text-slate-900 tracking-tight">Recent Invoices</h3>
-            <p className="text-xs text-slate-500 mt-0.5">Latest transactions & customer billings</p>
+            <p className="text-xs text-slate-500 mt-0.5">Latest customer billings &amp; settlement status</p>
           </div>
           <Link
             to="/invoices"
-            className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 group"
+            className="text-xs font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 group px-2.5 py-1 rounded-lg hover:bg-indigo-50 transition-colors"
           >
             <span>View All</span>
             <span className="group-hover:translate-x-0.5 transition-transform">&rarr;</span>
           </Link>
         </div>
 
-        {/* Invoices Table */}
-        <Table className="border-0 shadow-none rounded-none">
+        <Table containerClassName="border-0 shadow-none rounded-none">
           <Thead>
             <Tr hover={false}>
               <Th>Invoice #</Th>
@@ -417,25 +528,28 @@ Thank you for your business!
               const customerName = invoice.customerSnapshot?.name || 'Walk-in Customer';
 
               return (
-                <Tr key={invoice._id} className="hover:bg-slate-50/80 transition-colors">
-                  <Td className="font-semibold text-slate-900 font-mono text-xs">
-                    <Link to={`/invoices/${invoice._id}`} className="hover:text-indigo-600">
-                      {invoice.invoiceNumber || 'Draft'}
+                <Tr key={invoice._id}>
+                  <Td className="font-semibold text-slate-900 font-mono text-xs whitespace-nowrap">
+                    <Link
+                      to={`/invoices/${invoice._id}`}
+                      className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-slate-100 hover:bg-indigo-50 text-slate-800 hover:text-indigo-700 font-bold border border-slate-200/70 transition-colors whitespace-nowrap"
+                    >
+                      {invoice.invoiceNumber || 'DRAFT'}
                     </Link>
                   </Td>
                   <Td>
                     <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-600 font-bold text-[11px] flex items-center justify-center shrink-0">
+                      <div className="w-7.5 h-7.5 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-700 font-bold text-[11px] flex items-center justify-center shrink-0">
                         {getInitials(customerName)}
                       </div>
                       <div className="min-w-0">
-                        <span className="font-semibold text-slate-900 text-sm block truncate max-w-[160px]">
+                        <span className="font-semibold text-slate-900 text-sm block truncate max-w-[165px]">
                           {customerName}
                         </span>
                       </div>
                     </div>
                   </Td>
-                  <Td className="text-slate-500 text-xs">
+                  <Td className="text-slate-500 text-xs whitespace-nowrap">
                     {formatDate(invoice.date)}
                   </Td>
                   <Td>
@@ -443,21 +557,21 @@ Thank you for your business!
                       {invoice.status}
                     </Badge>
                   </Td>
-                  <Td align="right" className="font-bold text-slate-900 tabular-nums text-sm">
+                  <Td align="right" className="font-mono font-bold text-slate-900 tabular-nums text-sm">
                     {formatCurrency(invoice.summary?.grandTotal || 0)}
                   </Td>
                   <Td align="right">
                     <div className="flex items-center justify-end gap-1.5">
                       <Link
                         to={`/invoices/${invoice._id}`}
-                        className="text-xs font-semibold text-slate-700 hover:text-indigo-600 px-2.5 py-1 rounded-md hover:bg-slate-100 transition-colors"
+                        className="text-xs font-semibold text-slate-700 hover:text-indigo-700 px-2.5 py-1 rounded-lg hover:bg-indigo-50 transition-colors"
                       >
                         View
                       </Link>
                       {invoice.status === 'Draft' ? (
                         <Link
                           to={`/invoices/new?edit=${invoice._id}`}
-                          className="text-xs font-semibold text-blue-600 hover:text-blue-800 px-2.5 py-1 rounded-md hover:bg-blue-50 transition-colors"
+                          className="text-xs font-semibold text-sky-700 hover:text-sky-900 px-2.5 py-1 rounded-lg hover:bg-sky-50 transition-colors"
                         >
                           Edit
                         </Link>
@@ -466,9 +580,9 @@ Thank you for your business!
                           type="button"
                           onClick={() => handleDownloadPdf(invoice)}
                           disabled={downloadingId === invoice._id}
-                          className="text-xs font-semibold text-emerald-700 hover:text-emerald-900 px-2.5 py-1 rounded-md hover:bg-emerald-50 transition-colors disabled:opacity-50"
+                          className="text-xs font-semibold text-emerald-700 hover:text-emerald-900 px-2.5 py-1 rounded-lg hover:bg-emerald-50 transition-colors disabled:opacity-50 cursor-pointer"
                         >
-                          {downloadingId === invoice._id ? 'Generating...' : 'PDF'}
+                          {downloadingId === invoice._id ? '...' : 'PDF'}
                         </button>
                       )}
                     </div>
@@ -489,7 +603,7 @@ Thank you for your business!
     const quickLinks = [
       {
         title: 'New Fast Invoice',
-        desc: 'Walk-in counter or B2B bill',
+        desc: 'Counter or B2B bill',
         to: '/invoices/new',
         iconBg: 'bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white',
         icon: (
@@ -499,8 +613,8 @@ Thank you for your business!
         ),
       },
       {
-        title: 'Stock & Inventory',
-        desc: 'Adjust item counts & catalog',
+        title: 'Stock Control',
+        desc: 'Counts & movements',
         to: '/inventory',
         iconBg: 'bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white',
         icon: (
@@ -510,21 +624,21 @@ Thank you for your business!
         ),
       },
       {
-        title: 'Customers Directory',
-        desc: 'Profiles, contact & GSTIN',
+        title: 'Customers',
+        desc: 'GSTIN & ledger info',
         to: '/customers',
-        iconBg: 'bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white',
+        iconBg: 'bg-sky-50 text-sky-600 group-hover:bg-sky-600 group-hover:text-white',
         icon: (
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
           </svg>
         ),
       },
       {
-        title: 'Tax & Sales Reports',
-        desc: 'GSTR reports & trends',
-        to: '/reports',
-        iconBg: 'bg-purple-50 text-purple-600 group-hover:bg-purple-600 group-hover:text-white',
+        title: 'GST Filings',
+        desc: 'GSTR-1 & tax reports',
+        to: '/reports/gst',
+        iconBg: 'bg-violet-50 text-violet-600 group-hover:bg-violet-600 group-hover:text-white',
         icon: (
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -536,82 +650,108 @@ Thank you for your business!
     const hasStockAlert = (kpis.lowStockCount || 0) > 0 || (kpis.outOfStockCount || 0) > 0;
 
     return (
-      <div className="space-y-6">
-        {/* Quick Workflows */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
-          <h3 className="text-sm font-bold text-slate-900 tracking-tight mb-3">Quick Actions</h3>
-          <div className="space-y-2">
+      <div className="space-y-5">
+        {/* Quick Actions Bento */}
+        <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] p-5">
+          <div className="flex items-center justify-between mb-3.5">
+            <h3 className="text-sm font-bold text-slate-900 tracking-tight">Quick Workflows</h3>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Shortcuts</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
             {quickLinks.map((link, idx) => (
               <Link
                 key={idx}
                 to={link.to}
-                className="group flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-indigo-200 hover:bg-indigo-50/30 transition-all"
+                className="group p-3 rounded-xl border border-slate-200/70 hover:border-indigo-300 hover:bg-indigo-50/30 transition-all flex flex-col justify-between gap-2.5"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${link.iconBg}`}>
-                    {link.icon}
-                  </div>
-                  <div className="truncate">
-                    <span className="text-xs font-bold text-slate-900 block group-hover:text-indigo-600 transition-colors">
-                      {link.title}
-                    </span>
-                    <span className="text-[11px] text-slate-400 block truncate">{link.desc}</span>
-                  </div>
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${link.iconBg}`}>
+                  {link.icon}
                 </div>
-                <span className="text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-all text-sm ml-2">
-                  &rarr;
-                </span>
+                <div>
+                  <span className="text-xs font-bold text-slate-900 block group-hover:text-indigo-700 transition-colors">
+                    {link.title}
+                  </span>
+                  <span className="text-[11px] text-slate-400 block truncate mt-0.5">{link.desc}</span>
+                </div>
               </Link>
             ))}
           </div>
         </div>
 
-        {/* Inventory Status Widget */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
-          <div className="flex items-center justify-between mb-3">
+        {/* Inventory Health Widget */}
+        <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] p-5">
+          <div className="flex items-center justify-between mb-3.5">
             <h3 className="text-sm font-bold text-slate-900 tracking-tight">Inventory Health</h3>
-            <span
-              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                hasStockAlert ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
-              }`}
-            >
-              {hasStockAlert ? 'Needs Attention' : 'Optimal'}
-            </span>
+            <Badge variant={hasStockAlert ? 'warning' : 'success'} size="xs" dot>
+              {hasStockAlert ? 'Attention' : 'Optimal'}
+            </Badge>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 mt-3">
+          <div className="grid grid-cols-2 gap-3">
             <Link
               to="/inventory"
-              className="p-3 rounded-xl border border-slate-100 hover:border-amber-200 hover:bg-amber-50/20 transition-all flex flex-col justify-between"
+              className="p-3.5 rounded-xl border border-amber-200/60 bg-amber-50/25 hover:bg-amber-50/60 transition-all flex flex-col justify-between"
             >
-              <span className="text-[11px] font-semibold text-slate-500">Low Stock</span>
-              <div className="flex items-baseline justify-between mt-1">
-                <span className="text-lg font-bold text-amber-700 tabular-nums">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Low Stock</span>
+              <div className="flex items-baseline justify-between mt-1.5">
+                <span className="text-xl font-extrabold text-amber-800 tabular-nums">
                   {kpis.lowStockCount || 0}
                 </span>
-                <span className="text-[10px] text-slate-400">Items</span>
+                <span className="text-[10.5px] font-medium text-amber-700/70">SKUs</span>
               </div>
             </Link>
 
             <Link
               to="/inventory"
-              className="p-3 rounded-xl border border-slate-100 hover:border-rose-200 hover:bg-rose-50/20 transition-all flex flex-col justify-between"
+              className="p-3.5 rounded-xl border border-rose-200/60 bg-rose-50/25 hover:bg-rose-50/60 transition-all flex flex-col justify-between"
             >
-              <span className="text-[11px] font-semibold text-slate-500">Out of Stock</span>
-              <div className="flex items-baseline justify-between mt-1">
-                <span className="text-lg font-bold text-rose-700 tabular-nums">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700">Out of Stock</span>
+              <div className="flex items-baseline justify-between mt-1.5">
+                <span className="text-xl font-extrabold text-rose-700 tabular-nums">
                   {kpis.outOfStockCount || 0}
                 </span>
-                <span className="text-[10px] text-slate-400">Items</span>
+                <span className="text-[10.5px] font-medium text-rose-700/70">SKUs</span>
               </div>
             </Link>
           </div>
 
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-            <span className="text-slate-500">Stock replenishment</span>
-            <Link to="/inventory" className="font-semibold text-indigo-600 hover:text-indigo-800">
-              Manage &rarr;
+            <span className="text-slate-500">Stock &amp; audit logs</span>
+            <Link to="/inventory" className="font-bold text-indigo-600 hover:text-indigo-800">
+              Manage Stock &rarr;
             </Link>
+          </div>
+        </div>
+
+        {/* Workspace Compliance Card */}
+        <div className="bg-gradient-to-br from-slate-900 to-indigo-950 rounded-2xl p-5 text-white shadow-md border border-slate-800 relative overflow-hidden">
+          <div className="relative z-10">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10.5px] font-bold uppercase tracking-wider text-indigo-300">
+                Document Trust Authority
+              </span>
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+            </div>
+            <h4 className="text-sm font-bold tracking-tight">SHA-256 Invoice Verification</h4>
+            <p className="text-xs text-slate-300/80 mt-1 leading-relaxed">
+              {business?.gstin
+                ? `Active GSTIN ${business.gstin}. Bills include digital signature seals & QR verification.`
+                : 'Complete your GSTIN and stamp in Business Profile for B2B compliance.'}
+            </p>
+            <div className="mt-4 flex items-center gap-3">
+              <Link
+                to="/business-profile"
+                className="text-xs font-bold text-white bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg border border-white/15 transition-colors"
+              >
+                Profile Settings
+              </Link>
+              <Link
+                to="/verify"
+                className="text-xs font-semibold text-indigo-300 hover:text-white transition-colors"
+              >
+                Open Portal ↗
+              </Link>
+            </div>
           </div>
         </div>
       </div>
@@ -622,7 +762,7 @@ Thank you for your business!
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] gap-3">
         <Spinner size="lg" />
-        <p className="text-xs font-medium text-slate-500">Loading dashboard...</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Loading workspace...</p>
       </div>
     );
   }
@@ -633,38 +773,48 @@ Thank you for your business!
   }).format(new Date());
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-8">
       {/* Executive Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Dashboard</h1>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+          <div className="flex items-center flex-wrap gap-2.5">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+              {getGreeting()}, {user?.name ? user.name.split(' ')[0] : 'Workspace'}
+            </h1>
+            <Badge variant="purple" size="sm" dot pulse>
               {currentDateFormatted}
-            </span>
+            </Badge>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Real-time financial performance, cash flow, and store operations.
+          <p className="text-sm text-slate-500 mt-1">
+            Real-time financial performance, collections velocity, and store inventory control for <strong className="font-semibold text-slate-700">{business?.name || 'your store'}</strong>.
           </p>
         </div>
 
-        <Link to="/invoices/new">
-          <Button
-            variant="primary"
-            leftIcon={
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
-              </svg>
-            }
-          >
-            Create Invoice
-          </Button>
-        </Link>
+        <div className="flex items-center gap-2.5 w-full sm:w-auto">
+          <Link to="/reports" className="hidden sm:inline-flex">
+            <Button variant="secondary" size="md">
+              View Reports
+            </Button>
+          </Link>
+          <Link to="/invoices/new" className="flex-1 sm:flex-initial">
+            <Button
+              variant="primary"
+              size="md"
+              className="w-full"
+              leftIcon={
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M12 4v16m8-8H4" />
+                </svg>
+              }
+            >
+              Create Invoice
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {error ? (
-        <div className="bg-rose-50 border border-rose-200 text-rose-800 p-4 rounded-xl text-sm flex items-center justify-between">
+        <div className="bg-rose-50 border border-rose-200 text-rose-800 p-4 rounded-2xl text-sm flex items-center justify-between">
           <span>{error}</span>
           <Button variant="danger" size="sm" onClick={() => window.location.reload()}>
             Retry
@@ -672,8 +822,11 @@ Thank you for your business!
         </div>
       ) : (
         <>
-          {/* Main KPI Row */}
+          {/* Hero KPI Grid */}
           {renderKPIs()}
+
+          {/* Cashflow Composition Visual Bar */}
+          {renderCashflowVisualizer()}
 
           {/* 2-Column Responsive Workspace */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">

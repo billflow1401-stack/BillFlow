@@ -1,14 +1,22 @@
 import React from 'react';
 import { formatDate } from '../../utils/formatters';
+import { getAccentConfig } from './invoiceTemplates';
 
-const InvoiceHeader = ({ businessSnapshot, invoice = {}, showPaymentStatus = true }) => {
+const InvoiceHeader = ({
+  businessSnapshot,
+  invoice = {},
+  showPaymentStatus = true,
+  template = 'executive_minimal',
+  accentColor = 'indigo',
+}) => {
   if (!businessSnapshot) return null;
 
+  const isClassic = template === 'classic_enterprise';
+  const accent = getAccentConfig(accentColor);
   const isB2B = invoice.billingMode === 'GST-Registered' || Boolean(invoice.customerSnapshot?.gstin);
   const pos = invoice.placeOfSupply || invoice.customerSnapshot?.placeOfSupply || invoice.customerSnapshot?.state || 'Same as Supplier';
   const posCode = invoice.placeOfSupplyStateCode || invoice.customerSnapshot?.placeOfSupplyStateCode;
 
-  // Build formatted address
   const addressParts = [
     businessSnapshot.address,
     businessSnapshot.city,
@@ -18,28 +26,132 @@ const InvoiceHeader = ({ businessSnapshot, invoice = {}, showPaymentStatus = tru
   ].filter(Boolean);
   const formattedAddress = addressParts.join(', ');
 
-  // Invoice display number
   const invoiceNum = invoice.invoiceNumber
     ? `#${invoice.invoiceNumber}`
     : (invoice._id ? `#${invoice._id.slice(-6).toUpperCase()}` : '#0000');
   const invoiceDate = formatDate(invoice.date || invoice.createdAt || new Date());
-
   const displayOwnerName = businessSnapshot.ownerName || businessSnapshot.bankDetails?.accountName || '';
+  const docTitle = invoice.status === 'Draft' ? 'DRAFT INVOICE' : (isB2B ? 'TAX INVOICE' : 'INVOICE');
+
+  if (isClassic) {
+    return (
+      <div className="border-b-2 border-slate-800 pb-4 mb-4 print:pb-3 print:mb-3">
+        {/* Top Formal Title Bar */}
+        <div className={`px-3.5 py-2 border border-slate-300 ${accent.classicHeadBg} flex justify-between items-center mb-3`}>
+          <div className="flex items-center gap-2">
+            <span className={`text-xs font-black uppercase tracking-widest ${accent.headingAccent}`}>
+              {docTitle}
+            </span>
+            <span className="text-[10px] font-semibold text-slate-600">
+              • {isB2B ? 'GST Tax Invoice (B2B)' : 'Original for Recipient'}
+            </span>
+          </div>
+          {showPaymentStatus && (
+            <span className={`inline-flex items-center px-2 py-0.5 border text-[10px] font-bold uppercase tracking-wider
+              ${invoice.status === 'Paid' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : ''}
+              ${invoice.status === 'Partially Paid' ? 'bg-amber-50 text-amber-800 border-amber-300' : ''}
+              ${invoice.status === 'Overdue' || invoice.status === 'Cancelled' ? 'bg-rose-50 text-rose-800 border-rose-300' : ''}
+              ${invoice.status === 'Draft' ? 'bg-slate-100 text-slate-700 border-slate-300' : ''}
+              ${!['Paid', 'Partially Paid', 'Overdue', 'Cancelled', 'Draft'].includes(invoice.status) ? 'bg-blue-50 text-blue-800 border-blue-300' : ''}
+            `}>
+              {invoice.status || 'UNPAID'}
+            </span>
+          )}
+        </div>
+
+        {/* Classic 2-Box Masthead */}
+        <div className="grid grid-cols-1 sm:grid-cols-12 print:grid-cols-12 border border-slate-300 divide-y sm:divide-y-0 sm:divide-x print:divide-y-0 print:divide-x divide-slate-300">
+          <div className="sm:col-span-7 print:col-span-7 p-3.5 flex items-start gap-3.5">
+            {businessSnapshot.logoUrl && (
+              <img
+                src={businessSnapshot.logoUrl}
+                alt={`${businessSnapshot.name || 'Company'} Logo`}
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                className="w-14 h-14 object-contain border border-slate-300 bg-white p-1 shrink-0"
+              />
+            )}
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-xl print:text-base font-black text-slate-950 uppercase tracking-tight leading-tight">
+                {businessSnapshot.name}
+              </h1>
+              {businessSnapshot.tagline && (
+                <p className="text-[11px] print:text-[9.5px] font-medium text-slate-600 mt-0.5">
+                  {businessSnapshot.tagline}
+                </p>
+              )}
+              {formattedAddress && (
+                <p className="text-[11px] print:text-[9.5px] text-slate-700 mt-1.5 leading-snug">
+                  {formattedAddress}
+                </p>
+              )}
+              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] print:text-[9.5px] text-slate-700">
+                {displayOwnerName && <span><strong className="text-slate-900">Prop/Auth:</strong> {displayOwnerName}</span>}
+                {businessSnapshot.phone && <span><strong className="text-slate-900">Ph:</strong> {businessSnapshot.phone}</span>}
+                {businessSnapshot.email && <span><strong className="text-slate-900">Email:</strong> {businessSnapshot.email}</span>}
+              </div>
+              <div className="mt-1.5 flex flex-wrap gap-x-4 text-[11px] print:text-[9.5px] font-mono">
+                {businessSnapshot.gstin && (
+                  <span><strong className="font-sans text-slate-600">GSTIN:</strong> <strong className="text-slate-950">{businessSnapshot.gstin}</strong></span>
+                )}
+                {businessSnapshot.pan && (
+                  <span><strong className="font-sans text-slate-600">PAN:</strong> <strong className="text-slate-950">{businessSnapshot.pan}</strong></span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="sm:col-span-5 print:col-span-5 divide-y divide-slate-300 text-xs print:text-[9.5px]">
+            <div className="p-2.5 flex justify-between items-center gap-2">
+              <span className="text-slate-500 font-semibold uppercase text-[10px]">Invoice No.</span>
+              <span className="font-mono font-black text-slate-950">{invoiceNum}</span>
+            </div>
+            <div className="p-2.5 flex justify-between items-center gap-2">
+              <span className="text-slate-500 font-semibold uppercase text-[10px]">Invoice Date</span>
+              <span className="font-semibold text-slate-900">{invoiceDate}</span>
+            </div>
+            <div className="p-2.5 flex justify-between items-center gap-2">
+              <span className="text-slate-500 font-semibold uppercase text-[10px]">Place of Supply</span>
+              <span className="font-semibold text-slate-900 text-right">{pos}{posCode ? ` (${posCode})` : ''}</span>
+            </div>
+            {businessSnapshot.website && (
+              <div className="p-2.5 flex justify-between items-center gap-2">
+                <span className="text-slate-500 font-semibold uppercase text-[10px]">Website</span>
+                <span className="text-slate-700 truncate">{businessSnapshot.website}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="border-b border-slate-200 pb-6 mb-6 print:pb-3 print:mb-3">
+      {/* Executive Minimal Accent Strip */}
+      <div className={`h-1.5 w-full rounded-full ${accent.stripeBg} mb-5 print:mb-3`} />
+
       <div className="flex flex-col sm:flex-row justify-between items-start gap-6 print:flex-row print:justify-between print:gap-4">
         {/* Left Column: Business Branding & Contact Identity */}
         <div className="flex-1 max-w-xl">
-          <div>
-            <h1 className="text-2xl sm:text-3xl print:text-xl font-extrabold text-slate-900 tracking-tight">
-              {businessSnapshot.name}
-            </h1>
-            {businessSnapshot.tagline && (
-              <p className="text-xs sm:text-sm print:text-[10.5px] font-medium text-slate-500 italic mt-0.5">
-                {businessSnapshot.tagline}
-              </p>
+          <div className="flex items-start gap-3.5">
+            {businessSnapshot.logoUrl && (
+              <img
+                src={businessSnapshot.logoUrl}
+                alt={`${businessSnapshot.name || 'Company'} Logo`}
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                className="w-14 h-14 rounded-xl object-contain bg-white border border-slate-200/90 p-1.5 shadow-2xs shrink-0"
+              />
             )}
+            <div>
+              <h1 className="text-2xl sm:text-3xl print:text-xl font-extrabold text-slate-900 tracking-tight">
+                {businessSnapshot.name}
+              </h1>
+              {businessSnapshot.tagline && (
+                <p className="text-xs sm:text-sm print:text-[10.5px] font-medium text-slate-500 italic mt-0.5">
+                  {businessSnapshot.tagline}
+                </p>
+              )}
+            </div>
           </div>
 
           {/* Business Contact List */}
@@ -101,15 +213,15 @@ const InvoiceHeader = ({ businessSnapshot, invoice = {}, showPaymentStatus = tru
 
         {/* Right Column: Typographic Document Header & Meta Grid */}
         <div className="w-full sm:w-auto text-left sm:text-right print:text-right shrink-0">
-          <h2 className="text-2xl sm:text-3xl print:text-2xl font-black text-slate-900 tracking-tight uppercase">
-            {invoice.status === 'Draft' ? 'DRAFT INVOICE' : (isB2B ? 'TAX INVOICE' : 'INVOICE')}
+          <h2 className={`text-2xl sm:text-3xl print:text-2xl font-black tracking-tight uppercase ${accent.headingAccent}`}>
+            {docTitle}
           </h2>
-          <p className="text-[11px] print:text-[9.5px] font-bold text-slate-400 uppercase tracking-widest mt-0.5 mb-3 print:mb-1.5">
+          <p className={`text-[11px] print:text-[9.5px] font-bold uppercase tracking-widest mt-0.5 mb-3 print:mb-1.5 ${accent.accentText}`}>
             {isB2B ? 'GST Tax Invoice (B2B)' : 'Original for Recipient'}
           </p>
 
           {/* Clean Key-Value Meta Rows */}
-          <div className="inline-block text-left text-xs print:text-[10px] space-y-1 bg-slate-50 print:bg-transparent p-3 print:p-0 rounded-xl border border-slate-200/70 print:border-none min-w-[200px]">
+          <div className={`inline-block text-left text-xs print:text-[10px] space-y-1 ${accent.tintBg} print:bg-transparent p-3 print:p-0 rounded-xl border ${accent.tintBorder} print:border-none min-w-[205px]`}>
             <div className="flex justify-between gap-4">
               <span className="text-slate-500 font-semibold">Invoice No:</span>
               <span className="font-mono font-bold text-slate-900">{invoiceNum}</span>
@@ -125,14 +237,14 @@ const InvoiceHeader = ({ businessSnapshot, invoice = {}, showPaymentStatus = tru
               </div>
             )}
             {showPaymentStatus && (
-              <div className="flex justify-between gap-4 items-center pt-1 mt-1 border-t border-slate-200 print:border-none">
+              <div className="flex justify-between gap-4 items-center pt-1 mt-1 border-t border-slate-200/80 print:border-none">
                 <span className="text-slate-500 font-semibold">Status:</span>
                 <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider
                   ${invoice.status === 'Draft' ? 'bg-slate-200/80 text-slate-800' : ''}
                   ${invoice.status === 'Unpaid' ? 'bg-blue-100 text-blue-800' : ''}
                   ${invoice.status === 'Paid' ? 'bg-emerald-100 text-emerald-800' : ''}
                   ${invoice.status === 'Partially Paid' ? 'bg-amber-100 text-amber-800' : ''}
-                  ${invoice.status === 'Overdue' ? 'bg-rose-100 text-rose-800' : ''}
+                  ${invoice.status === 'Overdue' || invoice.status === 'Cancelled' ? 'bg-rose-100 text-rose-800' : ''}
                 `}>
                   {invoice.status || 'UNPAID'}
                 </span>

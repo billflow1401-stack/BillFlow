@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import api from '../../api/axios';
 import { formatCurrency, getTodayLocalDate, toLocalIsoDateTime } from '../../utils/formatters';
 import { formatApiError } from '../../utils/apiError';
+import Button from '../ui/Button';
+import Badge from '../ui/Badge';
 
 const PaymentSection = ({ invoice, onPaymentSuccess }) => {
   const [payments, setPayments] = useState([]);
@@ -94,7 +96,6 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
       setNotes('');
       setIsFinalSettlement(false);
 
-      // Refresh payments and notify parent to refresh invoice
       fetchPayments();
       if (onPaymentSuccess) {
         onPaymentSuccess();
@@ -110,48 +111,54 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
   const isEligibleForPayment = ['Unpaid', 'Partially Paid', 'Overdue'].includes(invoice.status);
 
   return (
-    <div className="mt-8 border-t border-slate-200 pt-6 print:hidden">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
+    <div className="print:hidden">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5">
         <div>
-          <h3 className="text-base font-bold text-slate-900">Payment & Settlement History</h3>
+          <h3 className="text-base font-bold text-slate-900 tracking-tight">Payment &amp; Settlement Ledger</h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Record payments, round-offs, or negotiated verbal discounts to close invoices.
+            Record payments, round-offs, or agreed verbal settlement discounts to close invoices.
           </p>
         </div>
 
         {isEligibleForPayment && !showForm && (
           <div className="flex flex-wrap items-center gap-2">
             {balanceDueNum > 0 && balanceDueNum <= 500 && (
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 id="quick-waive-btn"
                 onClick={openQuickWaiver}
-                className="inline-flex items-center px-3 py-1.5 border border-amber-300 text-xs font-semibold rounded-lg text-amber-900 bg-amber-50 hover:bg-amber-100 transition shadow-2xs"
+                className="border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100"
                 title="Waive small balance/paise and mark invoice as Paid"
+                leftIcon={
+                  <svg className="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0114 0z" />
+                  </svg>
+                }
               >
-                <svg className="w-3.5 h-3.5 mr-1 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0114 0z" />
-                </svg>
                 Waive Remaining ({formatCurrency(balanceDueNum)})
-              </button>
+              </Button>
             )}
 
-            <button
+            <Button
               id="record-payment-btn"
+              size="sm"
               onClick={openStandardPayment}
-              className="inline-flex items-center px-3.5 py-1.5 border border-transparent text-xs font-semibold rounded-lg shadow-2xs text-white bg-indigo-600 hover:bg-indigo-700 transition"
+              leftIcon={
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M12 4v16m8-8H4" />
+                </svg>
+              }
             >
-              <svg className="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
-              </svg>
               Record Payment
-            </button>
+            </Button>
           </div>
         )}
       </div>
 
       {error && (
-        <div className="mb-4 bg-rose-50 border border-rose-200 text-rose-800 text-xs p-3 rounded-xl flex items-center gap-2">
+        <div className="mb-4 bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold p-3.5 rounded-xl flex items-center gap-2">
           <svg className="w-4 h-4 text-rose-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0114 0z" />
           </svg>
@@ -160,15 +167,15 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
       )}
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="mb-8 bg-slate-50 p-5 sm:p-6 rounded-2xl border border-slate-200">
-          <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-200">
+        <form onSubmit={handleSubmit} className="mb-8 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs">
+          <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-100">
             <div>
-              <h4 className="text-sm font-bold text-slate-900">Record Payment & Settlement</h4>
-              <p className="text-xs text-slate-500">Collect payment or mark agreed negotiated settlement</p>
+              <h4 className="text-sm font-bold text-slate-900">Record Payment &amp; Settlement</h4>
+              <p className="text-xs text-slate-500">Collect balance or mark agreed verbal settlement</p>
             </div>
             <div className="text-right">
-              <span className="text-[11px] text-slate-500 block">Current Balance:</span>
-              <span className="text-sm font-bold text-slate-900 font-mono">
+              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">Current Balance</span>
+              <span className="text-base font-extrabold text-slate-900 font-mono tabular-nums">
                 {formatCurrency(balanceDueNum)}
               </span>
             </div>
@@ -176,7 +183,7 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
 
           <div className="grid grid-cols-1 gap-y-4 gap-x-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                 Amount Received (₹) *
               </label>
               <input
@@ -189,31 +196,31 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0.00"
-                className="block w-full border border-slate-300 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm bg-white font-mono"
+                className="block w-full h-10 border border-slate-200 rounded-xl py-2 px-3.5 focus:outline-none focus:ring-4 focus:ring-indigo-500/12 focus:border-indigo-500 text-sm bg-white font-mono font-bold"
               />
-              <p className="mt-1 text-[11px] text-slate-500">
+              <p className="mt-1.5 text-[11px] text-slate-500">
                 Outstanding: <strong className="text-slate-800 font-mono">{formatCurrency(balanceDueNum)}</strong>
               </p>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Date *</label>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Payment Date *</label>
               <input
                 type="date"
                 required
                 value={paymentDate}
                 onChange={(e) => setPaymentDate(e.target.value)}
-                className="block w-full border border-slate-300 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm bg-white"
+                className="block w-full h-10 border border-slate-200 rounded-xl py-2 px-3.5 focus:outline-none focus:ring-4 focus:ring-indigo-500/12 focus:border-indigo-500 text-sm bg-white"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Method *</label>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Payment Method *</label>
               <select
                 id="payment-method-select"
                 value={method}
                 onChange={(e) => setMethod(e.target.value)}
-                className="block w-full border border-slate-300 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm bg-white"
+                className="block w-full h-10 border border-slate-200 rounded-xl py-2 px-3.5 focus:outline-none focus:ring-4 focus:ring-indigo-500/12 focus:border-indigo-500 text-sm bg-white"
               >
                 <option value="UPI">UPI (Google Pay, PhonePe, Paytm)</option>
                 <option value="Cash">Cash</option>
@@ -225,40 +232,40 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Reference / UTR / Txn ID</label>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Reference / UTR / Txn ID</label>
               <input
                 id="payment-ref-input"
                 type="text"
                 value={referenceNumber}
                 onChange={(e) => setReferenceNumber(e.target.value)}
                 placeholder="UPI ref, Cheque no., or Receipt"
-                className="block w-full border border-slate-300 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm bg-white"
+                className="block w-full h-10 border border-slate-200 rounded-xl py-2 px-3.5 focus:outline-none focus:ring-4 focus:ring-indigo-500/12 focus:border-indigo-500 text-sm bg-white"
               />
             </div>
 
             {/* FULL & FINAL SETTLEMENT CHECKBOX */}
-            <div className="sm:col-span-2 bg-indigo-50/80 border border-indigo-200/90 rounded-xl p-3.5">
+            <div className="sm:col-span-2 bg-indigo-50/80 border border-indigo-200/90 rounded-xl p-4">
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
                   type="checkbox"
                   id="final-settlement-checkbox"
                   checked={isFinalSettlement}
                   onChange={(e) => setIsFinalSettlement(e.target.checked)}
-                  className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-indigo-300 rounded mt-0.5"
+                  className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-indigo-300 rounded mt-0.5 cursor-pointer"
                 />
                 <div className="flex-1">
                   <span className="text-xs font-bold text-indigo-950 block">
-                    Mark as Full & Final Settlement (Agreed Verbal Discount / Round-off)
+                    Mark as Full &amp; Final Settlement (Agreed Verbal Discount / Round-off)
                   </span>
-                  <span className="text-[11px] text-indigo-700 block mt-0.5 leading-snug">
-                    Enable this if the customer negotiated an agreed lower payment (e.g. rounded ₹5,000 or ₹5,500) or to waive remaining paise. The remaining balance will be recorded as a settlement waiver and the invoice status will become <strong>PAID</strong>.
+                  <span className="text-[11px] text-indigo-800/80 block mt-0.5 leading-snug">
+                    Enable this if the customer negotiated an agreed lower payment or to waive remaining paise. The remaining balance will be recorded as a settlement waiver and the invoice status will become <strong>PAID</strong>.
                   </span>
                 </div>
               </label>
 
               {isFinalSettlement && (
-                <div className="mt-3 pt-3 border-t border-indigo-200/80 space-y-3">
-                  <div className="bg-white rounded-lg p-3 border border-indigo-100 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                <div className="mt-3.5 pt-3.5 border-t border-indigo-200/80 space-y-3">
+                  <div className="bg-white rounded-xl p-3.5 border border-indigo-100 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                     <div>
                       <span className="text-slate-500 block text-[11px]">Agreed Collection:</span>
                       <span className="font-bold text-slate-900 font-mono text-sm">
@@ -278,13 +285,13 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-indigo-950 mb-1">
-                      Reason for Settlement Discount:
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-indigo-950 mb-1.5">
+                      Reason for Settlement Discount
                     </label>
                     <select
                       value={settlementReason}
                       onChange={(e) => setSettlementReason(e.target.value)}
-                      className="block w-full border border-indigo-200 rounded-lg py-1.5 px-3 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800"
+                      className="block w-full h-10 border border-indigo-200 rounded-xl py-2 px-3 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800"
                     >
                       <option value="Customer Verbal Negotiation / Agreed Discount">Customer Verbal Negotiation / Agreed Discount</option>
                       <option value="Round-off / Decimal adjustment">Round-off / Decimal adjustment (paise / negligible amount)</option>
@@ -298,34 +305,36 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Notes / Remarks</label>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Notes / Remarks</label>
               <input
                 id="payment-notes-input"
                 type="text"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Optional remark (e.g. customer paid cash on delivery)"
-                className="block w-full border border-slate-300 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm bg-white"
+                className="block w-full h-10 border border-slate-200 rounded-xl py-2 px-3.5 focus:outline-none focus:ring-4 focus:ring-indigo-500/12 focus:border-indigo-500 text-sm bg-white"
               />
             </div>
           </div>
 
-          <div className="mt-5 flex justify-end items-center gap-2.5">
-            <button
+          <div className="mt-5 flex justify-end items-center gap-2.5 pt-4 border-t border-slate-100">
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => setShowForm(false)}
-              className="bg-white py-1.5 px-3.5 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               id="payment-submit-btn"
               type="submit"
+              size="sm"
+              loading={submitting}
               disabled={submitting || (!isFinalSettlement && (!amount || parseFloat(amount) <= 0))}
-              className="inline-flex justify-center items-center py-1.5 px-4 border border-transparent text-xs font-bold rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 transition disabled:opacity-50 shadow-2xs"
             >
               {submitting ? 'Recording...' : (isFinalSettlement ? 'Confirm Final Settlement' : 'Save Payment')}
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -333,33 +342,29 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
       {loading ? (
         <p className="text-slate-500 text-xs">Loading payments...</p>
       ) : payments.length > 0 ? (
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
+        <div className="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-2xs">
           <ul className="divide-y divide-slate-100">
             {payments.map((payment) => (
-              <li key={payment._id} className="p-3.5 sm:p-4 hover:bg-slate-50/50 transition">
+              <li key={payment._id} className="p-4 hover:bg-slate-50/60 transition">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    <span className="text-sm font-bold text-slate-900 font-mono">
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <span className="text-sm font-extrabold text-slate-900 font-mono tabular-nums">
                       {formatCurrency(payment.amount)}
                     </span>
-                    <span className={`px-2 py-0.5 text-[11px] font-semibold rounded-md border ${
-                      payment.method === 'Settlement Discount'
-                        ? 'bg-amber-50 text-amber-800 border-amber-200'
-                        : 'bg-slate-100 text-slate-700 border-slate-200'
-                    }`}>
+                    <Badge
+                      variant={payment.method === 'Settlement Discount' ? 'warning' : 'neutral'}
+                      size="xs"
+                    >
                       {payment.method}
-                    </span>
+                    </Badge>
                     {payment.isFinalSettlement && (
-                      <span className="px-2 py-0.5 text-[10.5px] font-bold rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1">
-                        <svg className="w-3 h-3 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
-                        </svg>
-                        Full & Final Settlement
-                      </span>
+                      <Badge variant="success" size="xs" dot>
+                        Full &amp; Final Settlement
+                      </Badge>
                     )}
                   </div>
 
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs font-medium text-slate-500">
                     {new Date(payment.paymentDate).toLocaleDateString('en-IN', {
                       day: '2-digit',
                       month: 'short',
@@ -369,7 +374,7 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
                 </div>
 
                 {(payment.referenceNumber || payment.notes || (payment.isFinalSettlement && Number(payment.settlementDiscount) > 0)) && (
-                  <div className="mt-2 text-xs text-slate-600 flex flex-wrap gap-x-4 gap-y-1 bg-slate-50 p-2 rounded-lg border border-slate-100">
+                  <div className="mt-2.5 text-xs text-slate-600 flex flex-wrap gap-x-4 gap-y-1 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                     {payment.isFinalSettlement && Number(payment.settlementDiscount) > 0 && (
                       <span className="font-semibold text-amber-800">
                         Settlement Waiver / Discount: {formatCurrency(payment.settlementDiscount)}
@@ -379,7 +384,7 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
                       <span className="font-mono text-slate-600">Ref: {payment.referenceNumber}</span>
                     )}
                     {payment.notes && (
-                      <span className="text-slate-700 italic">“{payment.notes}”</span>
+                      <span className="text-slate-700 italic">&ldquo;{payment.notes}&rdquo;</span>
                     )}
                   </div>
                 )}
@@ -388,7 +393,9 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
           </ul>
         </div>
       ) : (
-        <p className="text-slate-500 text-xs italic">No payments recorded yet.</p>
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-6 text-center text-slate-500 text-xs">
+          No payments recorded against this invoice yet.
+        </div>
       )}
     </div>
   );

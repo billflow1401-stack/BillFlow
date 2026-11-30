@@ -285,25 +285,9 @@ const calculateInvoice = async (businessId, optionsOrCustomerId, itemsPayload) =
   const items = itemIds.length > 0 ? await Item.find({ _id: { $in: itemIds }, businessId }) : [];
   const itemMap = new Map(items.map(i => [i._id.toString(), i]));
 
-  const taxConfigIds = [...new Set(items.map(i => i.taxConfigId).filter(Boolean))];
   const hsnSacs = [...new Set(items.map(i => i.hsnSac).filter(Boolean))];
-  
-  const [taxConfigsById, taxConfigsByHsn] = await Promise.all([
-    taxConfigIds.length > 0 ? TaxConfig.find({ _id: { $in: taxConfigIds }, businessId }) : [],
-    hsnSacs.length > 0 ? TaxConfig.find({ hsnSac: { $in: hsnSacs }, businessId }) : []
-  ]);
-
-  const taxConfigIdMap = new Map(taxConfigsById.map(tc => [tc._id.toString(), tc]));
-  const taxConfigHsnMap = new Map();
-  for (const tc of taxConfigsByHsn) {
-    const key = `${tc.classificationType}:${tc.hsnSac}`;
-    if (!taxConfigHsnMap.has(key)) {
-      taxConfigHsnMap.set(key, tc);
-    }
-    if (!taxConfigHsnMap.has(tc.hsnSac)) {
-      taxConfigHsnMap.set(tc.hsnSac, tc);
-    }
-  }
+  const taxConfigs = hsnSacs.length > 0 ? await TaxConfig.find({ hsnSac: { $in: hsnSacs }, businessId }) : [];
+  const taxConfigMap = new Map(taxConfigs.map(tc => [tc.hsnSac, tc]));
   // ---------------------
 
   for (const payloadItem of itemsPayload) {
@@ -347,46 +331,23 @@ const calculateInvoice = async (businessId, optionsOrCustomerId, itemsPayload) =
 
     const amountAfterDiscountDec = grossAmountDec.minus(discountDec);
 
-    // Fetch tax config if item has taxConfigId or HSN/SAC
+    // Fetch tax config if item has HSN/SAC
     let taxTreatment = TAX_TREATMENT.TAXABLE;
     let gstRate = 0;
     let cgstRate = 0;
     let sgstRate = 0;
     let igstRate = 0;
     let classificationType = item.type === 'Service' ? 'SAC' : 'HSN'; // Fallback matching item type
-    let resolvedTaxConfig = null;
 
-    if (item.taxConfigId) {
-      resolvedTaxConfig = taxConfigIdMap.get(item.taxConfigId.toString());
-      if (!resolvedTaxConfig) {
-        resolvedTaxConfig = await TaxConfig.findOne({ _id: item.taxConfigId, businessId });
-      }
-    }
-
-    if (!resolvedTaxConfig && item.hsnSac) {
-      const typeKey = `${item.type === 'Service' ? 'SAC' : 'HSN'}:${item.hsnSac}`;
-      resolvedTaxConfig = taxConfigHsnMap.get(typeKey) || taxConfigHsnMap.get(item.hsnSac);
-    }
-
-    if (item.hsnSac || resolvedTaxConfig) {
-      if (!resolvedTaxConfig) {
+    if (item.hsnSac) {
+      const taxConfig = taxConfigMap.get(item.hsnSac);
+      if (!taxConfig) {
         throw new AppError(`Tax configuration missing for HSN/SAC ${item.hsnSac} (Item: ${item.name})`, 400);
       }
 
-      // Validate tenant ownership
-      if (resolvedTaxConfig.businessId.toString() !== businessId.toString()) {
-        throw new AppError(`Unauthorized tax configuration for item ${item.name}`, 403);
-      }
-
-      // Validate classification type matches item type for official references
-      const expectedType = item.type === 'Service' ? 'SAC' : 'HSN';
-      if (resolvedTaxConfig.isOfficialReference && resolvedTaxConfig.classificationType !== expectedType) {
-        throw new AppError(`Classification type mismatch: Item is a ${item.type} but official tax reference is ${resolvedTaxConfig.classificationType} (${resolvedTaxConfig.hsnSac})`, 400);
-      }
-
-      taxTreatment = resolvedTaxConfig.taxTreatment;
-      gstRate = resolvedTaxConfig.gstRate;
-      classificationType = resolvedTaxConfig.classificationType;
+      taxTreatment = taxConfig.taxTreatment;
+      gstRate = taxConfig.gstRate;
+      classificationType = taxConfig.classificationType;
 
       if (taxTreatment === TAX_TREATMENT.TAXABLE) {
         if (supplyType === 'INTRA_STATE') {
@@ -417,7 +378,7 @@ const calculateInvoice = async (businessId, optionsOrCustomerId, itemsPayload) =
       name: item.name,
       description: item.description,
       sku: item.sku,
-      hsnSac: item.hsnSac || resolvedTaxConfig?.hsnSac || null,
+      hsnSac: item.hsnSac,
       classificationType,
       taxTreatment,
       quantity: payloadItem.quantity,
@@ -434,18 +395,7 @@ const calculateInvoice = async (businessId, optionsOrCustomerId, itemsPayload) =
       sgst: taxCalculation.sgst,
       igst: taxCalculation.igst,
       taxAmount: taxCalculation.totalGST,
-      lineTotal: taxCalculation.total,
-      // Phase 2 / Phase 5 Statutory Snapshot Fields
-      taxConfigId: resolvedTaxConfig ? resolvedTaxConfig._id : null,
-      ruleId: resolvedTaxConfig?.ruleId || null,
-      ruleVersion: resolvedTaxConfig?.ruleVersion || null,
-      conditionType: resolvedTaxConfig?.conditionType || null,
-      conditionDescription: resolvedTaxConfig?.conditionDescription || null,
-      notificationReference: resolvedTaxConfig?.notificationReference || null,
-      datasetVersion: resolvedTaxConfig?.datasetVersion || null,
-      isManualOverride: !!resolvedTaxConfig?.isManualOverride,
-      overrideReasonCategory: resolvedTaxConfig?.overrideReasonCategory || null,
-      overrideReasonDetails: resolvedTaxConfig?.overrideReasonDetails || null
+      lineTotal: taxCalculation.total
     });
 
     // Aggregate totals
@@ -509,7 +459,8 @@ const calculateInvoice = async (businessId, optionsOrCustomerId, itemsPayload) =
         accountNumber: business.bankDetails?.accountNumber || '',
         ifsc: business.bankDetails?.ifsc || '',
         branchName: business.bankDetails?.branchName || '',
-        accountName: business.bankDetails?.accountName || ''
+        accountName: business.bankDetails?.accountName || '',
+        upiId: business.bankDetails?.upiId || ''
       },
       signature: {
         url: business.signature?.url || '',
@@ -518,7 +469,9 @@ const calculateInvoice = async (businessId, optionsOrCustomerId, itemsPayload) =
       },
       seal: {
         url: business.seal?.url || ''
-      }
+      },
+      template: business.invoiceSettings?.template || 'executive_minimal',
+      accentColor: business.invoiceSettings?.accentColor || 'indigo'
     },
     items: itemsSnapshot,
     summary: {

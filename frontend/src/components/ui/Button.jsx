@@ -13,28 +13,30 @@ const Button = ({
   ...props
 }) => {
   const baseStyle =
-    'inline-flex items-center justify-center font-medium rounded-lg transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed select-none';
+    'inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.985] select-none cursor-pointer';
 
   const variants = {
     primary:
-      'bg-indigo-600 text-white shadow-xs hover:bg-indigo-700 active:bg-indigo-800 focus-visible:ring-indigo-500 border border-transparent',
+      'bg-gradient-to-b from-indigo-500 to-indigo-600 text-white shadow-[0_1px_2px_rgba(79,70,229,0.35),inset_0_1px_0_rgba(255,255,255,0.2)] hover:from-indigo-500 hover:to-indigo-700 hover:shadow-[0_4px_12px_rgba(79,70,229,0.28)] focus-visible:ring-indigo-500 border border-indigo-700/80',
     secondary:
-      'bg-white text-gray-700 border border-gray-200 shadow-2xs hover:bg-gray-50 hover:border-gray-300 active:bg-gray-100 focus-visible:ring-indigo-500',
+      'bg-white text-slate-700 border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300 focus-visible:ring-indigo-500',
     danger:
-      'bg-rose-600 text-white shadow-xs hover:bg-rose-700 active:bg-rose-800 focus-visible:ring-rose-500 border border-transparent',
+      'bg-gradient-to-b from-rose-500 to-rose-600 text-white shadow-[0_1px_2px_rgba(225,29,72,0.3),inset_0_1px_0_rgba(255,255,255,0.2)] hover:from-rose-500 hover:to-rose-700 focus-visible:ring-rose-500 border border-rose-700/80',
     success:
-      'bg-emerald-600 text-white shadow-xs hover:bg-emerald-700 active:bg-emerald-800 focus-visible:ring-emerald-500 border border-transparent',
+      'bg-gradient-to-b from-emerald-500 to-emerald-600 text-white shadow-[0_1px_2px_rgba(5,150,105,0.3),inset_0_1px_0_rgba(255,255,255,0.2)] hover:from-emerald-500 hover:to-emerald-700 focus-visible:ring-emerald-500 border border-emerald-700/80',
+    dark:
+      'bg-gradient-to-b from-slate-800 to-slate-900 text-white shadow-[0_1px_2px_rgba(15,23,42,0.3),inset_0_1px_0_rgba(255,255,255,0.12)] hover:from-slate-800 hover:to-slate-950 focus-visible:ring-slate-700 border border-slate-950',
     outline:
-      'bg-transparent text-indigo-600 border border-indigo-300 hover:bg-indigo-50/70 hover:border-indigo-400 focus-visible:ring-indigo-500',
+      'bg-transparent text-indigo-600 border border-indigo-200 hover:bg-indigo-50/70 hover:border-indigo-300 focus-visible:ring-indigo-500',
     ghost:
-      'bg-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-100/80 active:bg-gray-200/60 focus-visible:ring-indigo-500 border border-transparent',
+      'bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/90 focus-visible:ring-indigo-500 border border-transparent',
   };
 
   const sizes = {
-    xs: 'px-2.5 py-1 text-xs gap-1.5',
-    sm: 'px-3 py-1.5 text-xs font-medium gap-1.5',
-    md: 'px-4 py-2 text-sm gap-2',
-    lg: 'px-5 py-2.5 text-base gap-2.5',
+    xs: 'px-2.5 py-1 text-xs gap-1.5 rounded-lg',
+    sm: 'px-3 py-1.5 text-xs gap-1.5 rounded-lg',
+    md: 'px-4 py-2.5 text-sm gap-2',
+    lg: 'px-5 py-3 text-sm gap-2.5',
   };
 
   return (
