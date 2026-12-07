@@ -144,13 +144,16 @@ const DashboardPage = () => {
       ? Math.round((taxNum / (salesNum - taxNum)) * 100)
       : 0;
 
-    const trend = Array.isArray(data.monthlyTrend) ? data.monthlyTrend : [];
+    const trend = isLifetime
+      ? (Array.isArray(data.monthlyTrend) ? data.monthlyTrend : [])
+      : (Array.isArray(data.dailyTrend) ? data.dailyTrend : []);
+    const isDailyTrend = !isLifetime && trend.length > 10;
     const maxTrendVal = trend.reduce(
       (max, m) => Math.max(max, Number(m.salesTotal) || 0, Number(m.paidTotal) || 0),
       0
     );
-    const sixMonthSales = trend.reduce((sum, m) => sum + (Number(m.salesTotal) || 0), 0);
-    const sixMonthPaid = trend.reduce((sum, m) => sum + (Number(m.paidTotal) || 0), 0);
+    const trendSalesTotal = trend.reduce((sum, m) => sum + (Number(m.salesTotal) || 0), 0);
+    const trendPaidTotal = trend.reduce((sum, m) => sum + (Number(m.paidTotal) || 0), 0);
 
     const paymentMix = Array.isArray(data.paymentMix) ? data.paymentMix : [];
     const totalMixAmount = paymentMix.reduce((sum, ch) => sum + (Number(ch.amount) || 0), 0);
@@ -172,9 +175,10 @@ const DashboardPage = () => {
       avgInvoice,
       effectiveTaxRate,
       trend,
+      isDailyTrend,
       maxTrendVal,
-      sixMonthSales,
-      sixMonthPaid,
+      trendSalesTotal,
+      trendPaidTotal,
       paymentMix,
       totalMixAmount
     };
@@ -274,7 +278,7 @@ const DashboardPage = () => {
           >
             <button
               type="button"
-              onClick={() => setScope('month')}
+              onClick={() => { setScope('month'); setSelectedTrendIdx(null); }}
               className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                 scope === 'month'
                   ? 'bg-white text-slate-900 shadow-2xs ring-1 ring-slate-200/80'
@@ -285,7 +289,7 @@ const DashboardPage = () => {
             </button>
             <button
               type="button"
-              onClick={() => setScope('lifetime')}
+              onClick={() => { setScope('lifetime'); setSelectedTrendIdx(null); }}
               className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                 scope === 'lifetime'
                   ? 'bg-white text-slate-900 shadow-2xs ring-1 ring-slate-200/80'
@@ -490,9 +494,9 @@ const DashboardPage = () => {
             </div>
           </section>
 
-          {/* TIER 2: 6-MONTH REVENUE TRAJECTORY (8 COLS) + SETTLEMENT HEALTH & CHANNELS (4 COLS) */}
+          {/* TIER 2: CURRENT-MONTH DAILY / 6-MONTH REVENUE TRAJECTORY (8 COLS) + SETTLEMENT HEALTH & CHANNELS (4 COLS) */}
           <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-            {/* Revenue & Collections 6-Month Bar Chart */}
+            {/* Revenue & Collections Trajectory Bar Chart */}
             <div className="xl:col-span-8 min-w-0 bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 sm:p-6 flex flex-col justify-between">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
                 <div>
@@ -501,11 +505,13 @@ const DashboardPage = () => {
                       Revenue &amp; Collections Trajectory
                     </h2>
                     <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/70">
-                      Last 6 Months
+                      {derived.isDailyTrend ? currentDateFormatted : 'Last 6 Months'}
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Monthly billed invoice volume vs. realized customer settlements
+                    {derived.isDailyTrend
+                      ? `Daily billed invoices vs. customer payments in ${currentDateFormatted}`
+                      : 'Monthly billed invoice volume vs. realized customer settlements'}
                   </p>
                 </div>
 
@@ -558,9 +564,14 @@ const DashboardPage = () => {
                         <span>₹0</span>
                       </div>
 
-                      {/* Gridlines + 6 Month Columns */}
+                      {/* Gridlines + Daily / Monthly Columns */}
                       <div className="relative flex-1 flex flex-col">
-                        <div className="relative flex-1 grid grid-cols-6 gap-1.5 sm:gap-3 items-end border-b border-slate-200/90 pb-1">
+                        <div
+                          className={`relative flex-1 grid items-end border-b border-slate-200/90 pb-1 ${
+                            derived.isDailyTrend ? 'gap-[2px] sm:gap-1' : 'gap-1.5 sm:gap-3'
+                          }`}
+                          style={{ gridTemplateColumns: `repeat(${Math.max(1, derived.trend.length)}, minmax(0, 1fr))` }}
+                        >
                           {/* Dashed Horizontal Guides */}
                           <div className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-slate-200/75" />
                           <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-slate-200/75" />
@@ -579,15 +590,17 @@ const DashboardPage = () => {
                                 onMouseEnter={() => setSelectedTrendIdx(idx)}
                                 onFocus={() => setSelectedTrendIdx(idx)}
                                 onClick={() => setSelectedTrendIdx(idx)}
-                                className={`group relative h-full flex flex-col justify-end items-center rounded-t-xl px-1 pt-2 transition-colors cursor-pointer focus:outline-none ${
-                                  isSelected ? 'bg-indigo-50/55' : 'hover:bg-slate-50/90'
+                                className={`group relative h-full flex flex-col justify-end items-center rounded-t-lg pt-2 transition-colors cursor-pointer focus:outline-none ${
+                                  derived.isDailyTrend ? 'px-0' : 'px-1'
+                                } ${
+                                  isSelected ? 'bg-indigo-50/65' : 'hover:bg-slate-50/90'
                                 }`}
                                 aria-label={`${m.fullLabel}: Billed ${formatCurrency(m.salesTotal)}, Collected ${formatCurrency(m.paidTotal)}`}
                               >
-                                <div className="w-full h-full flex items-end justify-center gap-1 sm:gap-1.5">
+                                <div className={`w-full h-full flex items-end justify-center ${derived.isDailyTrend ? 'gap-px sm:gap-0.5' : 'gap-1 sm:gap-1.5'}`}>
                                   {/* Billed Bar */}
                                   <div
-                                    className={`w-2.5 sm:w-4 md:w-5 rounded-t-md transition-all duration-300 ${
+                                    className={`${derived.isDailyTrend ? 'w-[3px] sm:w-1.5 rounded-t-xs' : 'w-2.5 sm:w-4 md:w-5 rounded-t-md'} transition-all duration-300 ${
                                       sVal > 0
                                         ? isSelected
                                           ? 'bg-gradient-to-t from-indigo-600 to-indigo-500 shadow-xs'
@@ -598,7 +611,7 @@ const DashboardPage = () => {
                                   />
                                   {/* Collected Bar */}
                                   <div
-                                    className={`w-2.5 sm:w-4 md:w-5 rounded-t-md transition-all duration-300 ${
+                                    className={`${derived.isDailyTrend ? 'w-[3px] sm:w-1.5 rounded-t-xs' : 'w-2.5 sm:w-4 md:w-5 rounded-t-md'} transition-all duration-300 ${
                                       pVal > 0
                                         ? isSelected
                                           ? 'bg-gradient-to-t from-emerald-600 to-emerald-400 shadow-xs'
@@ -614,21 +627,25 @@ const DashboardPage = () => {
                         </div>
 
                         {/* X-Axis Labels */}
-                        <div className="grid grid-cols-6 gap-1.5 sm:gap-3 pt-2">
+                        <div
+                          className={`grid pt-2 ${derived.isDailyTrend ? 'gap-[2px] sm:gap-1' : 'gap-1.5 sm:gap-3'}`}
+                          style={{ gridTemplateColumns: `repeat(${Math.max(1, derived.trend.length)}, minmax(0, 1fr))` }}
+                        >
                           {derived.trend.map((m, idx) => {
                             const isSelected = idx === activeTrendIdx;
+                            const showTick = !derived.isDailyTrend || m.day === 1 || m.day % 5 === 0 || m.day === derived.trend.length || isSelected;
                             return (
                               <button
                                 key={m.key}
                                 type="button"
                                 onClick={() => setSelectedTrendIdx(idx)}
-                                className={`text-[11px] font-semibold text-center rounded-md py-0.5 transition-colors cursor-pointer ${
+                                className={`text-[10px] sm:text-[11px] font-semibold text-center rounded-md py-0.5 transition-colors cursor-pointer ${
                                   isSelected
                                     ? 'text-indigo-700 font-bold bg-indigo-50'
                                     : 'text-slate-500 hover:text-slate-900'
                                 }`}
                               >
-                                {m.label}
+                                {showTick ? m.label : ''}
                               </button>
                             );
                           })}
@@ -640,12 +657,12 @@ const DashboardPage = () => {
                   {/* Chart Footer Totals */}
                   <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
                     <span>
-                      6-Month Total Billed:{' '}
-                      <strong className="font-mono text-slate-900">{formatCurrency(derived.sixMonthSales)}</strong>
+                      {derived.isDailyTrend ? `${currentMonthShort} Billed:` : '6-Month Total Billed:'}{' '}
+                      <strong className="font-mono text-slate-900">{formatCurrency(derived.trendSalesTotal)}</strong>
                     </span>
                     <span>
-                      6-Month Collected:{' '}
-                      <strong className="font-mono text-emerald-700">{formatCurrency(derived.sixMonthPaid)}</strong>
+                      {derived.isDailyTrend ? `${currentMonthShort} Collected:` : '6-Month Collected:'}{' '}
+                      <strong className="font-mono text-emerald-700">{formatCurrency(derived.trendPaidTotal)}</strong>
                     </span>
                   </div>
                 </div>
@@ -656,10 +673,23 @@ const DashboardPage = () => {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                     </svg>
                   </div>
-                  <p className="text-sm font-bold text-slate-900">No Revenue History Yet</p>
-                  <p className="text-xs text-slate-500 mt-1 max-w-xs">
-                    Your 6-month billing and collections chart will light up automatically once you finalize an invoice.
+                  <p className="text-sm font-bold text-slate-900">
+                    {scope === 'month' ? `No ${currentMonthShort} Billing Activity Yet` : 'No Revenue History Yet'}
                   </p>
+                  <p className="text-xs text-slate-500 mt-1 max-w-xs">
+                    {scope === 'month'
+                      ? `Daily revenue and collections for ${currentDateFormatted} will appear here as soon as transactions are recorded.`
+                      : 'Your 6-month billing and collections chart will light up automatically once you finalize an invoice.'}
+                  </p>
+                  {scope === 'month' && derived?.lifetimeSalesNum > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => { setScope('lifetime'); setSelectedTrendIdx(null); }}
+                      className="mt-3 text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer"
+                    >
+                      View All-Time 6-Month Chart ({formatCompactINR(derived.lifetimeSalesNum)}) &rarr;
+                    </button>
+                  )}
                 </div>
               )}
             </div>

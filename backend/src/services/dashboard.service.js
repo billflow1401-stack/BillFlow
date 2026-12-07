@@ -54,6 +54,20 @@ const getDashboardSummary = async (businessId) => {
   const trendStartStr = `${trendMonths[0].key}-01`;
   const { startBound: trendStartBound } = getBounds(trendStartStr, endDateStr, timeZone);
 
+  // Build day-by-day descriptors for the current running calendar month
+  const daysInMonth = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
+  const currentMonthShort = MONTH_NAMES[currentMonth - 1];
+  const trendDays = [];
+  for (let day = 1; day <= daysInMonth; day++) {
+    const key = `${currentYear}-${String(currentMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    trendDays.push({
+      key,
+      day,
+      label: String(day),
+      fullLabel: `${String(day).padStart(2, '0')} ${currentMonthShort} ${currentYear}`
+    });
+  }
+
   const businessObjectId = new mongoose.Types.ObjectId(businessId);
 
   const lowStockExpr = {
@@ -85,6 +99,8 @@ const getDashboardSummary = async (businessId) => {
     lifetimePaymentStats,
     monthlyInvoiceTrendAgg,
     monthlyPaymentTrendAgg,
+    dailyInvoiceTrendAgg,
+    dailyPaymentTrendAgg,
     paymentMixAgg,
     draftCount,
     customerCount,
@@ -192,6 +208,37 @@ const getDashboardSummary = async (businessId) => {
         }
       }
     ]),
+    Invoice.aggregate([
+      {
+        $match: {
+          businessId: businessObjectId,
+          status: { $ne: 'Draft' },
+          date: { $gte: startBound, $lt: endBound }
+        }
+      },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$date', timezone: timeZone } },
+          salesTotal: { $sum: '$summary.grandTotal' },
+          taxTotal: { $sum: '$summary.taxTotal' },
+          invoiceCount: { $sum: 1 }
+        }
+      }
+    ]),
+    Payment.aggregate([
+      {
+        $match: {
+          businessId: businessObjectId,
+          paymentDate: { $gte: startBound, $lt: endBound }
+        }
+      },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$paymentDate', timezone: timeZone } },
+          paidTotal: { $sum: '$amount' }
+        }
+      }
+    ]),
     Payment.aggregate([
       {
         $match: {
@@ -283,6 +330,24 @@ const getDashboardSummary = async (businessId) => {
     };
   });
 
+  const dailyInvoiceMap = new Map(dailyInvoiceTrendAgg.map(r => [r._id, r]));
+  const dailyPaymentMap = new Map(dailyPaymentTrendAgg.map(r => [r._id, r]));
+
+  const dailyTrend = trendDays.map((td) => {
+    const invRow = dailyInvoiceMap.get(td.key);
+    const payRow = dailyPaymentMap.get(td.key);
+    return {
+      key: td.key,
+      day: td.day,
+      label: td.label,
+      fullLabel: td.fullLabel,
+      salesTotal: invRow?.salesTotal || '0.00',
+      taxTotal: invRow?.taxTotal || '0.00',
+      invoiceCount: invRow?.invoiceCount || 0,
+      paidTotal: payRow?.paidTotal || '0.00'
+    };
+  });
+
   const paymentMix = paymentMixAgg.map(row => ({
     method: row._id || 'Other',
     amount: row.amount || '0.00',
@@ -336,6 +401,7 @@ const getDashboardSummary = async (businessId) => {
       itemCount,
       settledCount
     },
+    dailyTrend,
     monthlyTrend,
     paymentMix,
     lowStockItems,

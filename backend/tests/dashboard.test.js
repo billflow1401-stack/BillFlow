@@ -197,6 +197,9 @@ describe('Phase 15 — Dashboard', () => {
     assert.strictEqual(life.paidTotal, '20000.00');
     assert.strictEqual(life.draftCount, 1);
     assert(Array.isArray(data.data.monthlyTrend) && data.data.monthlyTrend.length === 6, 'Should return 6-month trend array');
+    assert(Array.isArray(data.data.dailyTrend) && data.data.dailyTrend.length >= 28, 'Should return daily trend for current month');
+    const dailySalesSum = data.data.dailyTrend.reduce((sum, d) => sum + Number(d.salesTotal), 0);
+    assert.strictEqual(dailySalesSum, 118000, 'Current month daily sales sum should equal monthly salesTotal');
     assert(Array.isArray(data.data.paymentMix) && data.data.paymentMix.length === 1, 'Should report payment mix');
     assert.strictEqual(data.data.paymentMix[0].method, 'Cash');
     assert.strictEqual(data.data.paymentMix[0].amount, '20000.00');
