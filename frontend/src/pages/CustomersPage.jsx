@@ -204,7 +204,7 @@ const CustomersPage = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">Customers Directory</h1>
             {pagination?.total != null && (
               <Badge variant="neutral" size="sm">
@@ -216,6 +216,7 @@ const CustomersPage = () => {
         </div>
         <Button
           id="add-customer-btn"
+          className="w-full sm:w-auto"
           onClick={openAddModal}
           leftIcon={
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -228,8 +229,8 @@ const CustomersPage = () => {
       </div>
 
       {/* Mini Summary KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center justify-between">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
+        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center justify-between gap-2">
           <div>
             <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 block">Total Directory</span>
             <span className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5 block">
@@ -281,10 +282,10 @@ const CustomersPage = () => {
       </div>
 
       {/* Filter Tabs for GST Registration Status */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-200/70 rounded-xl w-fit border border-slate-200/90">
+      <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 p-1 bg-slate-200/70 rounded-xl w-full sm:w-fit border border-slate-200/90">
         <button
           onClick={() => updateParams({ gstStatus: '', page: 1 })}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+          className={`flex-1 sm:flex-initial px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer text-center ${
             gstStatus === '' ? 'bg-white text-indigo-700 shadow-xs ring-1 ring-slate-200/70' : 'text-slate-600 hover:text-slate-900'
           }`}
         >
@@ -293,7 +294,7 @@ const CustomersPage = () => {
         <button
           id="filter-unregistered-btn"
           onClick={() => updateParams({ gstStatus: 'Unregistered', page: 1 })}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+          className={`flex-1 sm:flex-initial px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer text-center ${
             gstStatus === 'Unregistered' ? 'bg-white text-indigo-700 shadow-xs ring-1 ring-slate-200/70' : 'text-slate-600 hover:text-slate-900'
           }`}
         >
@@ -302,7 +303,7 @@ const CustomersPage = () => {
         <button
           id="filter-registered-btn"
           onClick={() => updateParams({ gstStatus: 'Registered', page: 1 })}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+          className={`flex-1 sm:flex-initial px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer text-center ${
             gstStatus === 'Registered' ? 'bg-white text-indigo-700 shadow-xs ring-1 ring-slate-200/70' : 'text-slate-600 hover:text-slate-900'
           }`}
         >

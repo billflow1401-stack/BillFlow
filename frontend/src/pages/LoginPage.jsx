@@ -132,7 +132,7 @@ const LoginPage = () => {
       </div>
 
       {/* Right Sign In Form Panel */}
-      <div className="lg:col-span-6 xl:col-span-5 bg-white flex flex-col justify-center px-6 py-12 sm:px-12 lg:px-14 xl:px-20">
+      <div className="lg:col-span-6 xl:col-span-5 bg-white flex flex-col justify-center px-4 py-8 sm:px-12 sm:py-12 lg:px-14 xl:px-20">
         <div className="w-full max-w-md mx-auto">
           {/* Mobile Brand Header */}
           <div className="lg:hidden flex items-center gap-3 mb-8">

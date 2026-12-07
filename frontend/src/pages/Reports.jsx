@@ -20,7 +20,7 @@ const Reports = () => {
       {/* Main Analytics Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Sales & Revenue Report Card */}
-        <Card hoverable className="p-6 sm:p-7 flex flex-col justify-between h-full relative overflow-hidden">
+        <Card hoverable className="p-4 sm:p-7 flex flex-col justify-between h-full relative overflow-hidden">
           <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 to-violet-500" />
           <div>
             <div className="flex items-start justify-between mb-5">
@@ -86,7 +86,7 @@ const Reports = () => {
         </Card>
 
         {/* Statutory GST Report Card */}
-        <Card hoverable className="p-6 sm:p-7 flex flex-col justify-between h-full relative overflow-hidden">
+        <Card hoverable className="p-4 sm:p-7 flex flex-col justify-between h-full relative overflow-hidden">
           <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500" />
           <div>
             <div className="flex items-start justify-between mb-5">

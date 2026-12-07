@@ -190,6 +190,17 @@ describe('Phase 15 — Dashboard', () => {
     const recent = data.data.recentInvoices;
     assert.strictEqual(recent.length, 2, 'Should return both draft and finalized in recent');
     assert.strictEqual(recent[0].customerSnapshot.name, 'Cust A');
+
+    // Enriched executive dashboard telemetry
+    const life = data.data.lifetimeStats;
+    assert.strictEqual(life.salesTotal, '118000.00');
+    assert.strictEqual(life.paidTotal, '20000.00');
+    assert.strictEqual(life.draftCount, 1);
+    assert(Array.isArray(data.data.monthlyTrend) && data.data.monthlyTrend.length === 6, 'Should return 6-month trend array');
+    assert(Array.isArray(data.data.paymentMix) && data.data.paymentMix.length === 1, 'Should report payment mix');
+    assert.strictEqual(data.data.paymentMix[0].method, 'Cash');
+    assert.strictEqual(data.data.paymentMix[0].amount, '20000.00');
+    assert(Array.isArray(data.data.lowStockItems) && data.data.lowStockItems.length === 1, 'Should include Prod A in lowStockItems');
   });
 
   test('Business B isolation', async () => {

@@ -152,9 +152,10 @@ const InventoryPage = () => {
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">Inventory &amp; Stock Tracking</h1>
           <p className="text-sm text-slate-500 mt-1">Real-time balances, replenishment workflows, physical count variances, and audit trail.</p>
         </div>
-        <Link to="/items">
+        <Link to="/items" className="w-full sm:w-auto">
           <Button
             variant="secondary"
+            className="w-full sm:w-auto"
             leftIcon={
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
@@ -228,8 +229,8 @@ const InventoryPage = () => {
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3.5 bg-white p-4 rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200/70 w-fit">
+      <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3.5 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200/70 w-full sm:w-fit">
           {STOCK_FILTERS.map(f => (
             <button
               key={f.id}
@@ -385,9 +386,9 @@ const InventoryPage = () => {
                   {selectedItem === item._id && (
                     <Tr key={`${item._id}-history`} hover={false} className="bg-slate-50/90">
                       <Td colSpan={7} className="p-0 border-t-0">
-                        <div className="p-4 sm:p-5 max-h-[380px] overflow-y-auto border-b border-slate-200">
-                          <div className="flex items-center justify-between mb-3.5">
-                            <div>
+                        <div className="p-3.5 sm:p-5 max-h-[380px] overflow-y-auto border-b border-slate-200">
+                          <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                            <div className="min-w-0">
                               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
                                 Movement History for {item.name}
                               </h4>
@@ -395,7 +396,7 @@ const InventoryPage = () => {
                                 <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">{item.description}</p>
                               )}
                             </div>
-                            <span className="text-xs text-slate-500 font-mono bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+                            <span className="text-xs text-slate-500 font-mono bg-white px-2.5 py-1 rounded-lg border border-slate-200 shrink-0">
                               Current: <strong className="text-slate-900">{item.currentStock} {item.unit}</strong>
                             </span>
                           </div>
@@ -408,7 +409,7 @@ const InventoryPage = () => {
                           ) : movements.length === 0 ? (
                             <p className="text-xs text-slate-500 italic py-4">No inventory movements recorded yet.</p>
                           ) : (
-                            <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
+                            <div className="rounded-xl border border-slate-200 bg-white overflow-x-auto shadow-2xs">
                               <table className="min-w-full divide-y divide-slate-200 text-xs">
                                 <thead className="bg-slate-50">
                                   <tr>

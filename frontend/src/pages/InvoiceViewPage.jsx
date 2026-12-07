@@ -319,9 +319,9 @@ const InvoiceViewPage = () => {
   return (
     <div className="min-h-screen bg-[#F1F5F9] print:bg-white antialiased pb-16 print:pb-0">
       {/* Sticky Top Action Bar (Hidden during print) */}
-      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] print:hidden mb-8">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3.5">
-          <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] print:hidden mb-5 sm:mb-8">
+        <div className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-3.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-3.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
             <Button
               variant="secondary"
               size="sm"
@@ -335,11 +335,11 @@ const InvoiceViewPage = () => {
               Invoices
             </Button>
             <div className="h-5 w-px bg-slate-200" />
-            <div className="flex items-center gap-2.5">
-              <span className="font-mono font-extrabold text-slate-900 text-sm">
+            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+              <span className="font-mono font-extrabold text-slate-900 text-sm truncate">
                 {invoice.invoiceNumber || 'Draft Invoice'}
               </span>
-              <Badge variant={statusBadgeType} size="xs" dot>
+              <Badge variant={statusBadgeType} size="xs" dot className="shrink-0">
                 {invoice.status}
               </Badge>
             </div>
@@ -365,7 +365,7 @@ const InvoiceViewPage = () => {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-start sm:justify-end">
             {invoice.status === 'Draft' && (
               <Button
                 variant="secondary"
@@ -431,7 +431,7 @@ const InvoiceViewPage = () => {
         </div>
       </header>
 
-      <div className="px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto print:px-0 print:max-w-none print:w-full">
+      <div className="px-3 sm:px-6 lg:px-8 max-w-5xl mx-auto print:px-0 print:max-w-none print:w-full">
         {/* Mobile Template Selector Bar */}
         <div className="flex md:hidden items-center justify-center gap-1 bg-white p-1 rounded-xl border border-slate-200/90 shadow-2xs mb-4 print:hidden">
           {INVOICE_TEMPLATES.map((tpl) => {
@@ -441,7 +441,7 @@ const InvoiceViewPage = () => {
                 key={tpl.id}
                 type="button"
                 onClick={() => setSelectedTemplate(tpl.id)}
-                className={`flex-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`flex-1 px-2 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer text-center ${
                   isActive
                     ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
                     : 'text-slate-600'
@@ -461,8 +461,8 @@ const InvoiceViewPage = () => {
             id="invoice-sheet"
             className={`${
               selectedTemplate === 'compact_thermal'
-                ? 'py-8 px-4 bg-[#F8FAFC] flex justify-center print:p-0 print:bg-white'
-                : 'p-8 sm:p-12 print:p-0 print:m-0 bg-white'
+                ? 'py-5 px-2.5 sm:py-8 sm:px-4 bg-[#F8FAFC] flex justify-center print:p-0 print:bg-white'
+                : 'p-4 sm:p-8 md:p-12 print:p-0 print:m-0 bg-white'
             }`}
           >
             {(() => {
@@ -528,12 +528,12 @@ const InvoiceViewPage = () => {
           </div>
 
           {/* Document Authenticity & Audit Ledger */}
-          <div className="px-6 sm:px-12 pb-6 print:hidden">
+          <div className="px-4 sm:px-12 pb-6 print:hidden">
             <InvoiceAuditTrail invoice={invoice} payments={payments} />
           </div>
 
           {/* Payment Recording & Settlement Section */}
-          <div className="px-6 sm:px-12 py-8 border-t border-slate-200/80 bg-slate-50/70 print:hidden">
+          <div className="px-4 sm:px-12 py-6 sm:py-8 border-t border-slate-200/80 bg-slate-50/70 print:hidden">
             <PaymentSection invoice={invoice} onPaymentSuccess={fetchInvoice} />
           </div>
         </div>

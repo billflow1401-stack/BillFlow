@@ -156,6 +156,127 @@ test('On-Demand Line Items: Creation & Catalogue Auto-Addition on Finalize', asy
       assert.strictEqual(serviceInDb.currentStock, null);
     });
 
+    await t.test('3. Selling same Product & Service on another invoice with different prices does NOT flood catalogue', async () => {
+      const draftRes = await fetch(`${BASE}/invoices`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${user.token}` },
+        body: JSON.stringify({
+          billingMode: 'General',
+          quickCustomer: { name: 'Customer Amit' },
+          date: new Date().toISOString(),
+          items: [
+            {
+              name: 'on-demand   gaming   mouse',
+              type: 'Product',
+              quantity: 1,
+              unitPriceOverride: '650.00'
+            },
+            {
+              name: '  SETUP &   CONFIGURATION ',
+              type: 'Service',
+              quantity: 1,
+              unitPriceOverride: '350.00'
+            }
+          ]
+        })
+      });
+
+      assert.strictEqual(draftRes.status, 201);
+      const draftData = await draftRes.json();
+      const invoiceId = draftData.data.invoice._id;
+
+      const finalizeRes = await fetch(`${BASE}/invoices/${invoiceId}/finalize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${user.token}` }
+      });
+
+      assert.strictEqual(finalizeRes.status, 200);
+      const finalizedInv = (await finalizeRes.json()).data.invoice;
+      assert.strictEqual(finalizedInv.items[0].unitPrice, '650.00');
+      assert.strictEqual(finalizedInv.items[1].unitPrice, '350.00');
+
+      const allMice = await Item.find({ businessId: user.businessId, name: /gaming\s+mouse/i });
+      assert.strictEqual(allMice.length, 1, 'Must not duplicate existing Product when sold at a different price');
+      assert.strictEqual(allMice[0].unitPrice, '500.00', 'Original catalog price remains unchanged');
+
+      const allSetups = await Item.find({ businessId: user.businessId, name: /setup\s+&\s+configuration/i });
+      assert.strictEqual(allSetups.length, 1, 'Must not duplicate existing Service when sold at a different price');
+      assert.strictEqual(allSetups[0].unitPrice, '200.00', 'Original catalog service price remains unchanged');
+    });
+
+    await t.test('4. Item names with special regex characters deduplicate across invoices at different prices', async () => {
+      const specialName = 'Panel Board (1ph/3hp) + Relay 2.5mm';
+      const createDraft1 = await fetch(`${BASE}/invoices`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${user.token}` },
+        body: JSON.stringify({
+          billingMode: 'General',
+          quickCustomer: { name: 'Customer A' },
+          date: new Date().toISOString(),
+          items: [{ name: specialName, type: 'Product', quantity: 1, unitPriceOverride: '5500.00' }]
+        })
+      });
+      const inv1 = (await createDraft1.json()).data.invoice;
+      const fin1 = await fetch(`${BASE}/invoices/${inv1._id}/finalize`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${user.token}` }
+      });
+      assert.strictEqual(fin1.status, 200);
+
+      const createDraft2 = await fetch(`${BASE}/invoices`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${user.token}` },
+        body: JSON.stringify({
+          billingMode: 'General',
+          quickCustomer: { name: 'Customer B' },
+          date: new Date().toISOString(),
+          items: [{ name: specialName.toLowerCase(), type: 'Product', quantity: 1, unitPriceOverride: '4900.00' }]
+        })
+      });
+      const inv2 = (await createDraft2.json()).data.invoice;
+      const fin2 = await fetch(`${BASE}/invoices/${inv2._id}/finalize`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${user.token}` }
+      });
+      assert.strictEqual(fin2.status, 200);
+
+      const specialItems = await Item.find({
+        businessId: user.businessId,
+        name: { $regex: /panel board \(1ph\/3hp\)/i }
+      });
+      assert.strictEqual(specialItems.length, 1, 'Special-char item must only exist once in catalogue');
+    });
+
+    await t.test('5. Multiple ad-hoc lines of same Product with different prices on single invoice deduplicate and deduct stock cleanly', async () => {
+      const draftRes = await fetch(`${BASE}/invoices`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${user.token}` },
+        body: JSON.stringify({
+          billingMode: 'General',
+          quickCustomer: { name: 'Customer Multi' },
+          date: new Date().toISOString(),
+          items: [
+            { name: 'Multi-Price Borewell Pipe', type: 'Product', quantity: 2, unitPriceOverride: '400.00' },
+            { name: 'multi-price   borewell pipe', type: 'Product', quantity: 3, unitPriceOverride: '450.00' }
+          ]
+        })
+      });
+      assert.strictEqual(draftRes.status, 201);
+      const inv = (await draftRes.json()).data.invoice;
+
+      const finRes = await fetch(`${BASE}/invoices/${inv._id}/finalize`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${user.token}` }
+      });
+      assert.strictEqual(finRes.status, 200);
+      const finalized = (await finRes.json()).data.invoice;
+      assert.strictEqual(finalized.items[0].itemId, finalized.items[1].itemId);
+
+      const pipeDocs = await Item.find({ businessId: user.businessId, name: /multi-price borewell pipe/i });
+      assert.strictEqual(pipeDocs.length, 1);
+      assert.strictEqual(pipeDocs[0].currentStock, 0);
+    });
+
   } finally {
     server.close();
     await mongoose.disconnect();

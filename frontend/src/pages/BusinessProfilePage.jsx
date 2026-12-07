@@ -246,7 +246,7 @@ const BusinessProfilePage = () => {
       </div>
 
       {/* Readiness & Quick Section Jump Banner */}
-      <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5">
+      <div className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 sm:p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">Invoice Readiness Checklist</h2>
@@ -280,7 +280,7 @@ const BusinessProfilePage = () => {
       {/* Quick Section Jump Tabs */}
       <nav
         aria-label="Profile section navigation"
-        className="sticky top-[68px] z-20 bg-white/90 backdrop-blur-md border border-slate-200/85 shadow-[0_2px_8px_-2px_rgba(15,23,42,0.06)] rounded-2xl p-1.5 flex items-center gap-1.5 overflow-x-auto"
+        className="sticky top-[64px] md:top-[72px] z-20 bg-white/90 backdrop-blur-md border border-slate-200/85 shadow-[0_2px_8px_-2px_rgba(15,23,42,0.06)] rounded-2xl p-1.5 flex items-center gap-1.5 overflow-x-auto"
       >
         {PROFILE_SECTIONS.map((sec) => {
           const isActive = activeSection === sec.id;
@@ -338,7 +338,7 @@ const BusinessProfilePage = () => {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Section 1: Legal Entity & Tax Credentials */}
-        <div id="section-identity" className="scroll-mt-32 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] border border-slate-200/85 rounded-2xl p-6">
+        <div id="section-identity" className="scroll-mt-32 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] border border-slate-200/85 rounded-2xl p-4 sm:p-6">
           <div className="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100">
             <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
               <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -432,7 +432,7 @@ const BusinessProfilePage = () => {
         </div>
 
         {/* Section 2: Address */}
-        <div id="section-address" className="scroll-mt-32 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] border border-slate-200/85 rounded-2xl p-6">
+        <div id="section-address" className="scroll-mt-32 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] border border-slate-200/85 rounded-2xl p-4 sm:p-6">
           <div className="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100">
             <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
               <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -493,7 +493,7 @@ const BusinessProfilePage = () => {
         </div>
 
         {/* Section 3: Bank & UPI Details */}
-        <div id="section-bank" className="scroll-mt-32 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] border border-slate-200/85 rounded-2xl p-6">
+        <div id="section-bank" className="scroll-mt-32 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] border border-slate-200/85 rounded-2xl p-4 sm:p-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center text-sky-600">
@@ -561,7 +561,7 @@ const BusinessProfilePage = () => {
 
         {/* Section 4: Invoice Settings & Branding */}
         <div id="section-series" className="scroll-mt-32 grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] border border-slate-200/85 rounded-2xl p-6">
+          <div className="bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] border border-slate-200/85 rounded-2xl p-4 sm:p-6">
             <div className="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100">
               <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600">
                 <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -608,7 +608,7 @@ const BusinessProfilePage = () => {
             </div>
           </div>
 
-          <div className="bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] border border-slate-200/85 rounded-2xl p-6 flex flex-col justify-between">
+          <div className="bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] border border-slate-200/85 rounded-2xl p-4 sm:p-6 flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100">
                 <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
@@ -651,7 +651,7 @@ const BusinessProfilePage = () => {
         </div>
 
         {/* Section 5: Authorized Signature & Company Seal */}
-        <div id="section-signature" className="scroll-mt-32 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] border border-slate-200/85 rounded-2xl p-6">
+        <div id="section-signature" className="scroll-mt-32 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] border border-slate-200/85 rounded-2xl p-4 sm:p-6">
           <div className="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100">
             <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
               <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -760,7 +760,7 @@ const BusinessProfilePage = () => {
             </div>
 
             {/* Live Preview on Invoices */}
-            <div className="md:col-span-2 border border-indigo-200/70 rounded-2xl p-5 bg-indigo-50/35">
+            <div className="md:col-span-2 border border-indigo-200/70 rounded-2xl p-4 sm:p-5 bg-indigo-50/35">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-950">
@@ -771,7 +771,7 @@ const BusinessProfilePage = () => {
                   </p>
                 </div>
 
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs min-w-[260px]">
+                <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs w-full sm:w-auto sm:min-w-[260px]">
                   <p className="text-xs font-bold text-slate-900 text-right">For {form.name || 'Your Business Name'}</p>
                   <div className="h-16 flex items-center justify-end gap-3 my-1">
                     {form.seal.url ? (
@@ -792,7 +792,7 @@ const BusinessProfilePage = () => {
                     )}
                   </div>
 
-                  <div className="w-48 border-t border-slate-300 pt-1 text-right ml-auto">
+                  <div className="w-full max-w-[12rem] sm:w-48 border-t border-slate-300 pt-1 text-right ml-auto">
                     <p className="text-xs font-bold text-slate-900 leading-tight">
                       {form.signature.signerName || form.ownerName || 'Authorized Signatory'}
                     </p>
@@ -817,6 +817,7 @@ const BusinessProfilePage = () => {
             type="submit"
             loading={saving}
             size="lg"
+            className="w-full sm:w-auto"
             leftIcon={
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M5 13l4 4L19 7" />
@@ -831,9 +832,9 @@ const BusinessProfilePage = () => {
         {isDirty && (
           <div
             data-unsaved-bar="true"
-            className="sticky bottom-4 z-30 bf-modal-in"
+            className="sticky bottom-2 sm:bottom-4 z-30 bf-modal-in"
           >
-            <div className="bg-[#0B0F19]/95 backdrop-blur-md text-white rounded-2xl shadow-[0_18px_40px_-10px_rgba(15,23,42,0.45)] border border-slate-700/80 px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="bg-[#0B0F19]/95 backdrop-blur-md text-white rounded-2xl shadow-[0_18px_40px_-10px_rgba(15,23,42,0.45)] border border-slate-700/80 px-3.5 sm:px-5 py-2.5 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
               <div className="flex items-center gap-2.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0" />
                 <div>
@@ -841,7 +842,7 @@ const BusinessProfilePage = () => {
                   <p className="text-[11px] text-slate-400">Save to apply updates across new invoices and templates.</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 self-end sm:self-auto">
+              <div className="flex items-center gap-2 self-end sm:self-auto w-full sm:w-auto justify-end">
                 <button
                   type="button"
                   onClick={handleDiscardChanges}

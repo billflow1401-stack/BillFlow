@@ -2,9 +2,13 @@ const mongoose = require('mongoose');
 const Invoice = require('../models/Invoice');
 const Payment = require('../models/Payment');
 const Item = require('../models/Item');
+const Customer = require('../models/Customer');
+const Money = require('../utils/money');
 const env = require('../config/env');
 const { getBounds } = require('../utils/timezone');
 const { serializeMonetary } = require('../utils/serializer');
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**
  * Get high-level business dashboard summary
@@ -31,85 +35,38 @@ const getDashboardSummary = async (businessId) => {
   const endDateStr = `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
   const { startBound, endBound } = getBounds(startDateStr, endDateStr, timeZone);
 
+  // Build 6-month window descriptors (5 months back through current month)
+  const trendMonths = [];
+  for (let offset = 5; offset >= 0; offset--) {
+    let y = currentYear;
+    let m = currentMonth - offset;
+    while (m <= 0) {
+      m += 12;
+      y -= 1;
+    }
+    const key = `${y}-${String(m).padStart(2, '0')}`;
+    trendMonths.push({
+      key,
+      label: MONTH_NAMES[m - 1],
+      fullLabel: `${MONTH_NAMES[m - 1]} ${y}`
+    });
+  }
+  const trendStartStr = `${trendMonths[0].key}-01`;
+  const { startBound: trendStartBound } = getBounds(trendStartStr, endDateStr, timeZone);
+
   const businessObjectId = new mongoose.Types.ObjectId(businessId);
 
-  // 1. INVOICE METRICS
-  // Sales, Count, GST, Outstanding from finalized/non-Draft invoices in current calendar month
-  const invoiceStats = await Invoice.aggregate([
-    {
-      $match: {
-        businessId: businessObjectId,
-        status: { $ne: 'Draft' },
-        date: { $gte: startBound, $lt: endBound }
-      }
-    },
-    {
-      $group: {
-        _id: null,
-        invoiceCount: { $sum: 1 },
-        salesTotal: { $sum: "$summary.grandTotal" },
-        outstandingAmount: { $sum: "$paymentStatus.balanceDue" },
-        taxTotal: { $sum: "$summary.taxTotal" }
-      }
-    }
-  ]);
+  const lowStockExpr = {
+    $and: [
+      { $ne: [{ $type: "$currentStock" }, "null"] },
+      { $ne: [{ $type: "$lowStockThreshold" }, "null"] },
+      { $gt: ["$currentStock", 0] },
+      { $lte: ["$currentStock", "$lowStockThreshold"] }
+    ]
+  };
 
-  const invoiceData = invoiceStats[0] || { invoiceCount: 0, salesTotal: 0, outstandingAmount: 0, taxTotal: 0 };
-
-  // 2. PAYMENT METRICS
-  // Paid This Month from Payments recorded in current calendar month
-  const paymentStats = await Payment.aggregate([
-    {
-      $match: {
-        businessId: businessObjectId,
-        paymentDate: { $gte: startBound, $lt: endBound }
-      }
-    },
-    {
-      $group: {
-        _id: null,
-        paidTotal: { $sum: "$amount" }
-      }
-    }
-  ]);
-
-  const paymentData = paymentStats[0] || { paidTotal: 0 };
-
-  // 3. INVENTORY METRICS
-  // Active Products only
-  const [lowStockCount, outOfStockCount] = await Promise.all([
-    Item.countDocuments({
-      businessId: businessObjectId,
-      type: 'Product',
-      isActive: true,
-      $expr: {
-        $and: [
-          { $ne: [{ $type: "$currentStock" }, "null"] },
-          { $ne: [{ $type: "$lowStockThreshold" }, "null"] },
-          { $gt: ["$currentStock", 0] },
-          { $lte: ["$currentStock", "$lowStockThreshold"] }
-        ]
-      }
-    }),
-    Item.countDocuments({
-      businessId: businessObjectId,
-      type: 'Product',
-      isActive: true,
-      currentStock: 0
-    })
-  ]);
-
-  // 4. RECENT INVOICES
-  const recentInvoices = await Invoice.find({ businessId: businessObjectId })
-    .sort({ date: -1, createdAt: -1 })
-    .limit(5)
-    .select('invoiceNumber date customerSnapshot.name status summary.grandTotal')
-    .lean();
-
-  // 5. UNSETTLED PAYMENT REMINDERS (Partially Paid & Unpaid for >= 7 days / 1 week)
-  const Money = require('../utils/money');
+  // 1-5. RUN CURRENT MONTH, LIFETIME, 6-MONTH TREND, INVENTORY & REMINDERS IN PARALLEL
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-
   const reminderMatch = {
     businessId: businessObjectId,
     status: { $in: ['Partially Paid', 'Unpaid', 'Overdue'] },
@@ -121,9 +78,174 @@ const getDashboardSummary = async (businessId) => {
     ]
   };
 
-  const [overdueInvoices, overdueStats] = await Promise.all([
+  const [
+    invoiceStats,
+    paymentStats,
+    lifetimeInvoiceStats,
+    lifetimePaymentStats,
+    monthlyInvoiceTrendAgg,
+    monthlyPaymentTrendAgg,
+    paymentMixAgg,
+    draftCount,
+    customerCount,
+    itemCount,
+    settledCount,
+    lowStockCount,
+    outOfStockCount,
+    lowStockItems,
+    recentInvoices,
+    overdueInvoices,
+    overdueStats
+  ] = await Promise.all([
+    Invoice.aggregate([
+      {
+        $match: {
+          businessId: businessObjectId,
+          status: { $ne: 'Draft' },
+          date: { $gte: startBound, $lt: endBound }
+        }
+      },
+      {
+        $group: {
+          _id: null,
+          invoiceCount: { $sum: 1 },
+          salesTotal: { $sum: "$summary.grandTotal" },
+          outstandingAmount: { $sum: "$paymentStatus.balanceDue" },
+          taxTotal: { $sum: "$summary.taxTotal" }
+        }
+      }
+    ]),
+    Payment.aggregate([
+      {
+        $match: {
+          businessId: businessObjectId,
+          paymentDate: { $gte: startBound, $lt: endBound }
+        }
+      },
+      {
+        $group: {
+          _id: null,
+          paidTotal: { $sum: "$amount" },
+          paymentCount: { $sum: 1 }
+        }
+      }
+    ]),
+    Invoice.aggregate([
+      {
+        $match: {
+          businessId: businessObjectId,
+          status: { $ne: 'Draft' }
+        }
+      },
+      {
+        $group: {
+          _id: null,
+          invoiceCount: { $sum: 1 },
+          salesTotal: { $sum: "$summary.grandTotal" },
+          outstandingAmount: { $sum: "$paymentStatus.balanceDue" },
+          taxTotal: { $sum: "$summary.taxTotal" }
+        }
+      }
+    ]),
+    Payment.aggregate([
+      {
+        $match: {
+          businessId: businessObjectId
+        }
+      },
+      {
+        $group: {
+          _id: null,
+          paidTotal: { $sum: "$amount" },
+          paymentCount: { $sum: 1 }
+        }
+      }
+    ]),
+    Invoice.aggregate([
+      {
+        $match: {
+          businessId: businessObjectId,
+          status: { $ne: 'Draft' },
+          date: { $gte: trendStartBound, $lt: endBound }
+        }
+      },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m', date: '$date', timezone: timeZone } },
+          salesTotal: { $sum: '$summary.grandTotal' },
+          taxTotal: { $sum: '$summary.taxTotal' },
+          invoiceCount: { $sum: 1 }
+        }
+      }
+    ]),
+    Payment.aggregate([
+      {
+        $match: {
+          businessId: businessObjectId,
+          paymentDate: { $gte: trendStartBound, $lt: endBound }
+        }
+      },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m', date: '$paymentDate', timezone: timeZone } },
+          paidTotal: { $sum: '$amount' }
+        }
+      }
+    ]),
+    Payment.aggregate([
+      {
+        $match: {
+          businessId: businessObjectId,
+          amount: { $gt: Money.toDecimal128('0.00') }
+        }
+      },
+      {
+        $group: {
+          _id: '$method',
+          amount: { $sum: '$amount' },
+          count: { $sum: 1 }
+        }
+      },
+      { $sort: { amount: -1, count: -1 } }
+    ]),
+    Invoice.countDocuments({ businessId: businessObjectId, status: 'Draft' }),
+    Customer.countDocuments({ businessId: businessObjectId }),
+    Item.countDocuments({ businessId: businessObjectId, isActive: true }),
+    Invoice.countDocuments({ businessId: businessObjectId, status: 'Paid' }),
+    Item.countDocuments({
+      businessId: businessObjectId,
+      type: 'Product',
+      isActive: true,
+      $expr: lowStockExpr
+    }),
+    Item.countDocuments({
+      businessId: businessObjectId,
+      type: 'Product',
+      isActive: true,
+      currentStock: 0
+    }),
+    Item.find({
+      businessId: businessObjectId,
+      type: 'Product',
+      isActive: true,
+      $expr: {
+        $or: [
+          { $eq: ['$currentStock', 0] },
+          lowStockExpr
+        ]
+      }
+    })
+      .sort({ currentStock: 1, name: 1 })
+      .limit(4)
+      .select('name unit currentStock lowStockThreshold')
+      .lean(),
+    Invoice.find({ businessId: businessObjectId })
+      .sort({ date: -1, createdAt: -1 })
+      .limit(5)
+      .select('invoiceNumber date customerSnapshot.name status summary.grandTotal')
+      .lean(),
     Invoice.find(reminderMatch)
-      .sort({ date: 1, createdAt: 1 }) // Oldest unsettled first for maximum recovery urgency
+      .sort({ date: 1, createdAt: 1 })
       .limit(10)
       .select('invoiceNumber date createdAt dueDate customerSnapshot billingMode status summary.grandTotal paymentStatus digitalSignature')
       .lean(),
@@ -138,6 +260,34 @@ const getDashboardSummary = async (businessId) => {
       }
     ])
   ]);
+
+  const invoiceData = invoiceStats[0] || { invoiceCount: 0, salesTotal: 0, outstandingAmount: 0, taxTotal: 0 };
+  const paymentData = paymentStats[0] || { paidTotal: 0, paymentCount: 0 };
+  const lifeInvData = lifetimeInvoiceStats[0] || { invoiceCount: 0, salesTotal: 0, outstandingAmount: 0, taxTotal: 0 };
+  const lifePayData = lifetimePaymentStats[0] || { paidTotal: 0, paymentCount: 0 };
+
+  const invoiceTrendMap = new Map(monthlyInvoiceTrendAgg.map(r => [r._id, r]));
+  const paymentTrendMap = new Map(monthlyPaymentTrendAgg.map(r => [r._id, r]));
+
+  const monthlyTrend = trendMonths.map((tm) => {
+    const invRow = invoiceTrendMap.get(tm.key);
+    const payRow = paymentTrendMap.get(tm.key);
+    return {
+      key: tm.key,
+      label: tm.label,
+      fullLabel: tm.fullLabel,
+      salesTotal: invRow?.salesTotal || '0.00',
+      taxTotal: invRow?.taxTotal || '0.00',
+      invoiceCount: invRow?.invoiceCount || 0,
+      paidTotal: payRow?.paidTotal || '0.00'
+    };
+  });
+
+  const paymentMix = paymentMixAgg.map(row => ({
+    method: row._id || 'Other',
+    amount: row.amount || '0.00',
+    count: row.count || 0
+  }));
 
   const overdueReminders = overdueInvoices.map(inv => {
     const invDate = new Date(inv.date || inv.createdAt);
@@ -173,6 +323,22 @@ const getDashboardSummary = async (businessId) => {
       overdueRemindersCount: overdueStats[0]?.count || 0,
       overdueRemindersBalance: overdueStats[0]?.totalBalance || '0.00'
     },
+    lifetimeStats: {
+      salesTotal: lifeInvData.salesTotal || '0.00',
+      invoiceCount: lifeInvData.invoiceCount || 0,
+      paidTotal: lifePayData.paidTotal || '0.00',
+      paymentCount: lifePayData.paymentCount || 0,
+      outstandingAmount: lifeInvData.outstandingAmount || '0.00',
+      taxTotal: lifeInvData.taxTotal || '0.00',
+      monthlyPaymentCount: paymentData.paymentCount || 0,
+      draftCount,
+      customerCount,
+      itemCount,
+      settledCount
+    },
+    monthlyTrend,
+    paymentMix,
+    lowStockItems,
     overdueReminders,
     recentInvoices,
     period: {

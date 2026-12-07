@@ -51,13 +51,13 @@ const InvoiceDocumentRenderer = ({
   // Receipt Multi-Page Page 2 (A4 templates)
   if (exportMode === 'receipt-p2') {
     return (
-      <div className={`space-y-6 ${activeTemplate === 'classic_enterprise' ? 'border-2 border-slate-800 p-5 print:p-3' : ''}`}>
-        <div className="border-b border-slate-200 pb-4 mb-6 flex justify-between items-end">
+      <div className={`space-y-6 ${activeTemplate === 'classic_enterprise' ? 'border-2 border-slate-800 p-3 sm:p-5 print:p-3' : ''}`}>
+        <div className="border-b border-slate-200 pb-4 mb-6 flex flex-wrap justify-between items-start sm:items-end gap-3">
           <div>
             <h2 className="text-xl font-bold text-slate-900 tracking-tight">{businessSnapshot.name}</h2>
             <p className="text-xs text-slate-500 mt-0.5">Payment &amp; Settlement Receipt</p>
           </div>
-          <div className="text-right">
+          <div className="text-left sm:text-right">
             <span className="text-xs text-slate-500 block">Invoice Reference</span>
             <span className="font-mono font-bold text-slate-900 text-sm">#{invoice.invoiceNumber || '0000'}</span>
             <span className="text-[11px] font-semibold text-slate-400 block mt-0.5">Page 2 of 2</span>
@@ -96,7 +96,7 @@ const InvoiceDocumentRenderer = ({
   // Receipt Multi-Page Page 1 (A4 templates)
   if (exportMode === 'receipt-p1') {
     return (
-      <div className={activeTemplate === 'classic_enterprise' ? 'border-2 border-slate-800 p-5 print:p-3' : ''}>
+      <div className={activeTemplate === 'classic_enterprise' ? 'border-2 border-slate-800 p-3 sm:p-5 print:p-3' : ''}>
         <InvoiceHeader
           businessSnapshot={businessSnapshot}
           invoice={invoice}
@@ -146,7 +146,7 @@ const InvoiceDocumentRenderer = ({
 
   // Standard Single-Page / Default View (executive_minimal or classic_enterprise)
   const wrapperClass = activeTemplate === 'classic_enterprise'
-    ? 'border-2 border-slate-800 p-5 print:p-3 bg-white'
+    ? 'border-2 border-slate-800 p-3 sm:p-5 print:p-3 bg-white'
     : '';
 
   return (

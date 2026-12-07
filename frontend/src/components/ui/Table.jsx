@@ -2,7 +2,7 @@ import React from 'react';
 
 export const Table = ({ children, className = '', containerClassName = '' }) => {
   return (
-    <div className={`w-full overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] ${containerClassName}`}>
+    <div className={`w-full overflow-x-auto rounded-xl sm:rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] ${containerClassName}`}>
       <table className={`min-w-full divide-y divide-slate-200/70 text-left text-sm ${className}`}>
         {children}
       </table>
@@ -37,7 +37,7 @@ export const Th = ({ children, className = '', align = 'left' }) => {
   return (
     <th
       scope="col"
-      className={`px-4 py-3 text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500 select-none whitespace-nowrap ${aligns[align] || aligns.left} ${className}`}
+      className={`px-3 sm:px-4 py-2.5 sm:py-3 text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500 select-none whitespace-nowrap ${aligns[align] || aligns.left} ${className}`}
     >
       {children}
     </th>
@@ -54,7 +54,7 @@ export const Td = ({ children, className = '', align = 'left', colSpan }) => {
   return (
     <td
       colSpan={colSpan}
-      className={`px-4 py-3.5 text-sm text-slate-700 align-middle ${aligns[align] || aligns.left} ${className}`}
+      className={`px-3 sm:px-4 py-3 sm:py-3.5 text-sm text-slate-700 align-middle ${aligns[align] || aligns.left} ${className}`}
     >
       {children}
     </td>

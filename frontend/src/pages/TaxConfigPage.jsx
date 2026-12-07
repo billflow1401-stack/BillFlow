@@ -225,7 +225,7 @@ const TaxConfigPage = () => {
       {/* Workbench Grid: HSN/SAC Lookup + Calculator */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Lookup Workbench */}
-        <Card className="p-5 sm:p-6">
+        <Card className="p-4 sm:p-6">
           <div className="flex items-center gap-3 mb-4 pb-3 border-b border-slate-100">
             <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
               <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -239,7 +239,7 @@ const TaxConfigPage = () => {
           </div>
 
           <div className="flex flex-wrap gap-3 items-end">
-            <div className="w-full sm:w-1/3 min-w-[120px]">
+            <div className="w-full sm:w-1/3 min-w-0 sm:min-w-[120px]">
               <Select
                 label="Search By"
                 value={lookupType}
@@ -249,8 +249,8 @@ const TaxConfigPage = () => {
                 <option value="description">Description</option>
               </Select>
             </div>
-            <div className="flex-1 flex gap-2 w-full sm:w-auto">
-              <div className="flex-1">
+            <div className="flex-1 flex flex-col sm:flex-row gap-2 w-full sm:w-auto min-w-0">
+              <div className="flex-1 min-w-0">
                 <Input
                   label="Keyword"
                   value={lookupQuery}
@@ -259,7 +259,7 @@ const TaxConfigPage = () => {
                   placeholder={lookupType === 'code' ? 'e.g. 8471' : 'e.g. computer'}
                 />
               </div>
-              <Button type="button" onClick={handleLookup} disabled={lookupLoading} className="self-end h-10">
+              <Button type="button" onClick={handleLookup} disabled={lookupLoading} className="w-full sm:w-auto sm:self-end h-10">
                 {lookupLoading ? '...' : 'Search'}
               </Button>
             </div>
@@ -316,7 +316,7 @@ const TaxConfigPage = () => {
         </Card>
 
         {/* GST Calculator */}
-        <Card className="p-5 sm:p-6">
+        <Card className="p-4 sm:p-6">
           <div className="flex items-center gap-3 mb-4 pb-3 border-b border-slate-100">
             <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 shrink-0">
               <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -388,7 +388,7 @@ const TaxConfigPage = () => {
                 </div>
               )}
 
-              <div className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50/50">
+              <div className="border border-slate-200 rounded-xl overflow-x-auto bg-slate-50/50">
                 <table className="w-full text-xs">
                   <tbody className="divide-y divide-slate-200">
                     <tr><td className="px-3.5 py-2 text-slate-600">Taxable Value</td><td className="px-3.5 py-2 text-right font-mono font-semibold text-slate-900 tabular-nums">{fmt(calcResult.taxableAmount)}</td></tr>

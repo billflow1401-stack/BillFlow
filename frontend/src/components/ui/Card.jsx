@@ -13,9 +13,9 @@ export const Card = ({
 }) => {
   const paddings = {
     none: '',
-    sm: 'p-4',
-    default: 'p-6',
-    lg: 'p-8',
+    sm: 'p-3.5 sm:p-4',
+    default: 'p-4 sm:p-6',
+    lg: 'p-5 sm:p-8',
   };
 
   const hasCustomPaddingClass = /(^|\s)p-\d|(^|\s)px-\d|(^|\s)py-\d|(^|\s)sm:p-\d/.test(className);
@@ -33,8 +33,8 @@ export const Card = ({
       {...props}
     >
       {hasHeader && (
-        <div className={`px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4 ${headerClassName}`}>
-          <div>
+        <div className={`px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 sm:gap-4 ${headerClassName}`}>
+          <div className="min-w-0">
             {title && <h3 className="text-base font-bold text-slate-900 tracking-tight">{title}</h3>}
             {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
           </div>

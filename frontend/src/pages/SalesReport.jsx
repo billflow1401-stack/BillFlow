@@ -127,11 +127,12 @@ const SalesReport = () => {
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">Sales &amp; Revenue Report</h1>
           <p className="text-sm text-slate-500 mt-1">Invoiced billing volume, tax liability, realized collections, and customer receivables.</p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
           {data && (
             <Button
               variant="secondary"
               size="sm"
+              className="flex-1 sm:flex-initial"
               onClick={handleExportCSV}
               leftIcon={
                 <svg className="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -145,6 +146,7 @@ const SalesReport = () => {
           <Button
             variant="secondary"
             size="sm"
+            className="flex-1 sm:flex-initial"
             onClick={() => navigate('/reports')}
             leftIcon={
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -158,7 +160,7 @@ const SalesReport = () => {
       </div>
 
       {/* Date Filter & Presets Card */}
-      <Card className="p-5 sm:p-6">
+      <Card className="p-4 sm:p-6">
         <div className="flex flex-wrap items-center gap-2 mb-4 pb-3 border-b border-slate-100">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Quick Presets:</span>
           {[
@@ -226,7 +228,7 @@ const SalesReport = () => {
 
       {data && !loading && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-bold text-slate-900">
               Performance Summary ({dates.startDate} to {dates.endDate})
             </h3>
@@ -295,13 +297,13 @@ const SalesReport = () => {
           </div>
 
           {/* Cashflow Realization Health Bar */}
-          <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
                   Cashflow Realization Rate
                 </span>
-                <span className="text-xs text-slate-500 ml-2">
+                <span className="text-xs text-slate-500 block sm:inline sm:ml-2 mt-0.5 sm:mt-0">
                   ({formatCurrency(data.paidAgainstIncludedInvoices)} collected of {formatCurrency(data.salesTotal)})
                 </span>
               </div>
@@ -329,8 +331,8 @@ const SalesReport = () => {
 
           {/* Two-Column Analytics Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 inline-block" />
                   Statutory GST Breakdown
@@ -342,22 +344,22 @@ const SalesReport = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/70 text-center">
-                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 block">CGST</span>
-                  <span className="text-base font-bold text-slate-900 mt-1 block font-mono tabular-nums">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
+                <div className="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200/70 flex justify-between items-center sm:block sm:text-center">
+                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 sm:block">CGST</span>
+                  <span className="text-base font-bold text-slate-900 sm:mt-1 sm:block font-mono tabular-nums">
                     {formatCurrency(data.cgstTotal || '0.00')}
                   </span>
                 </div>
-                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/70 text-center">
-                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 block">SGST</span>
-                  <span className="text-base font-bold text-slate-900 mt-1 block font-mono tabular-nums">
+                <div className="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200/70 flex justify-between items-center sm:block sm:text-center">
+                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 sm:block">SGST</span>
+                  <span className="text-base font-bold text-slate-900 sm:mt-1 sm:block font-mono tabular-nums">
                     {formatCurrency(data.sgstTotal || '0.00')}
                   </span>
                 </div>
-                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/70 text-center">
-                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 block">IGST</span>
-                  <span className="text-base font-bold text-slate-900 mt-1 block font-mono tabular-nums">
+                <div className="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200/70 flex justify-between items-center sm:block sm:text-center">
+                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 sm:block">IGST</span>
+                  <span className="text-base font-bold text-slate-900 sm:mt-1 sm:block font-mono tabular-nums">
                     {formatCurrency(data.igstTotal || '0.00')}
                   </span>
                 </div>
@@ -370,11 +372,11 @@ const SalesReport = () => {
                   </span>
                   <div className="space-y-1.5">
                     {data.rateSlabs.map(slab => (
-                      <div key={slab.gstRate} className="flex items-center justify-between text-xs py-1.5 px-3 bg-slate-50 rounded-xl border border-slate-200/60">
+                      <div key={slab.gstRate} className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs py-2 sm:py-1.5 px-3 bg-slate-50 rounded-xl border border-slate-200/60">
                         <span className="font-semibold text-slate-700">
                           {slab.gstRate}% Slab ({slab.count} lines)
                         </span>
-                        <div className="flex items-center gap-3 tabular-nums font-mono">
+                        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-3 tabular-nums font-mono">
                           <span className="text-slate-500">Taxable: {formatCurrency(slab.taxableValue)}</span>
                           <span className="font-bold text-indigo-700">Tax: {formatCurrency(slab.taxAmount)}</span>
                         </div>
@@ -385,8 +387,8 @@ const SalesReport = () => {
               )}
             </div>
 
-            <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block" />
                   Goods (HSN) vs Services (SAC)
@@ -397,9 +399,9 @@ const SalesReport = () => {
               {data.typeBreakdown && data.typeBreakdown.length > 0 ? (
                 <div className="space-y-3">
                   {data.typeBreakdown.map(tb => (
-                    <div key={tb.type} className="p-4 bg-slate-50 rounded-xl border border-slate-200/70">
-                      <div className="flex items-center justify-between mb-1.5">
-                        <div className="flex items-center gap-2">
+                    <div key={tb.type} className="p-3.5 sm:p-4 bg-slate-50 rounded-xl border border-slate-200/70">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
                           <Badge variant={tb.type === 'Product' ? 'info' : 'purple'}>
                             {tb.type === 'Product' ? 'Goods (HSN)' : 'Services (SAC)'}
                           </Badge>
@@ -411,7 +413,7 @@ const SalesReport = () => {
                           {formatCurrency(tb.salesTotal)}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-500 flex justify-between pt-2 border-t border-slate-200/60">
+                      <div className="text-[11px] text-slate-500 flex flex-wrap justify-between gap-2 pt-2 border-t border-slate-200/60">
                         <span>Taxable: <strong className="font-mono text-slate-700">{formatCurrency(tb.taxableTotal)}</strong></span>
                         <span className="text-indigo-700 font-semibold font-mono">GST: {formatCurrency(tb.taxTotal)}</span>
                       </div>

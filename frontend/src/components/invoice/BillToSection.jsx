@@ -34,13 +34,13 @@ const BillToSection = ({
       <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 mb-4 print:mb-3 border border-slate-300 divide-y md:divide-y-0 md:divide-x print:divide-y-0 print:divide-x divide-slate-300">
         {/* Billed To Column */}
         <div>
-          <div className={`px-3.5 py-1.5 border-b border-slate-300 ${accent.classicHeadBg} flex justify-between items-center`}>
+          <div className={`px-3 sm:px-3.5 py-1.5 border-b border-slate-300 ${accent.classicHeadBg} flex flex-wrap justify-between items-center gap-1.5`}>
             <span className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">
               {isRegistered ? 'Details of Receiver / Billed To (Registered)' : 'Details of Receiver / Billed To'}
             </span>
             <span className="text-[9.5px] font-mono font-semibold text-slate-600">{invoice?.billingMode || 'General'}</span>
           </div>
-          <div className="p-3.5 text-xs print:text-[10px]">
+          <div className="p-3 sm:p-3.5 text-xs print:text-[10px]">
             <h3 className="font-bold text-sm print:text-xs text-slate-950 uppercase">{customer?.name || 'Walk-in / Counter Sale'}</h3>
             {customerAddress && <p className="text-slate-700 mt-1 leading-snug">{customerAddress}</p>}
             <div className="mt-1.5 space-y-0.5 text-slate-700">
@@ -67,14 +67,14 @@ const BillToSection = ({
 
         {/* Bank & Settlement Column */}
         <div>
-          <div className={`px-3.5 py-1.5 border-b border-slate-300 ${accent.classicHeadBg} flex justify-between items-center`}>
+          <div className={`px-3 sm:px-3.5 py-1.5 border-b border-slate-300 ${accent.classicHeadBg} flex flex-wrap justify-between items-center gap-1.5`}>
             <span className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">Bank &amp; RTGS/NEFT Mandate</span>
             <span className="text-[9.5px] font-semibold text-emerald-700 uppercase">{bank.upiId ? 'UPI / NEFT / IMPS' : 'Wire / IMPS'}</span>
           </div>
-          <div className="p-3.5 text-xs print:text-[10px]">
+          <div className="p-3 sm:p-3.5 text-xs print:text-[10px]">
             {hasBank ? (
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex-1 min-w-0 space-y-1">
+              <div className="flex flex-col sm:flex-row print:flex-row items-start justify-between gap-3">
+                <div className="w-full sm:flex-1 min-w-0 space-y-1">
                   {bank.bankName && (
                     <div className="flex justify-between gap-2">
                       <span className="text-slate-600 shrink-0 whitespace-nowrap">Bank:</span>
@@ -139,8 +139,8 @@ const BillToSection = ({
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 print:grid-cols-2 print:gap-3 print:mb-3">
       {/* Left Column: Billed To / Recipient */}
-      <div className="bg-slate-50/80 rounded-xl p-4 border border-slate-200/80 print:bg-white print:border print:border-slate-300 print:p-2.5 print:rounded-none">
-        <div className="flex justify-between items-center pb-2 mb-2 border-b border-slate-200/70 print:border-slate-300">
+      <div className="bg-slate-50/80 rounded-xl p-3.5 sm:p-4 border border-slate-200/80 print:bg-white print:border print:border-slate-300 print:p-2.5 print:rounded-none">
+        <div className="flex flex-wrap justify-between items-center gap-1.5 pb-2 mb-2 border-b border-slate-200/70 print:border-slate-300">
           <span className="text-[11px] print:text-[9.5px] font-bold text-slate-500 uppercase tracking-wider">
             {isRegistered ? 'Billed To (Registered Recipient)' : 'Billed To (Customer / Client)'}
           </span>
@@ -195,8 +195,8 @@ const BillToSection = ({
       </div>
 
       {/* Right Column: Bank & Settlement Details */}
-      <div className="bg-slate-50/80 rounded-xl p-4 border border-slate-200/80 print:bg-white print:border print:border-slate-300 print:p-2.5 print:rounded-none">
-        <div className="flex justify-between items-center pb-2 mb-2 border-b border-slate-200/70 print:border-slate-300">
+      <div className="bg-slate-50/80 rounded-xl p-3.5 sm:p-4 border border-slate-200/80 print:bg-white print:border print:border-slate-300 print:p-2.5 print:rounded-none">
+        <div className="flex flex-wrap justify-between items-center gap-1.5 pb-2 mb-2 border-b border-slate-200/70 print:border-slate-300">
           <span className="text-[11px] print:text-[9.5px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
             <svg className="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
@@ -209,8 +209,8 @@ const BillToSection = ({
         </div>
 
         {hasBank ? (
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex-1 min-w-0 space-y-1.5 text-xs print:text-[10px]">
+          <div className="flex flex-col sm:flex-row print:flex-row items-start justify-between gap-3">
+            <div className="w-full sm:flex-1 min-w-0 space-y-1.5 text-xs print:text-[10px]">
               {bank.bankName && (
                 <div className="flex justify-between gap-2">
                   <span className="text-slate-500 font-medium shrink-0 whitespace-nowrap">Bank:</span>

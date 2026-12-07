@@ -14,6 +14,14 @@ const { getBounds } = require('../utils/timezone');
 const { generateDocumentIntegrityHash, createVerificationCodes } = require('../utils/documentAuth');
 
 const roundQty = (val) => Math.round(Number(val) * 100) / 100;
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const normalizeItemName = (name) => String(name || '').trim().replace(/\s+/g, ' ');
+const buildNormalizedNameRegex = (name) => {
+  const normalized = normalizeItemName(name);
+  if (!normalized) return null;
+  const parts = normalized.split(' ').map(escapeRegex);
+  return new RegExp(`^\\s*${parts.join('\\s+')}\\s*$`, 'i');
+};
 
 /**
  * Get all invoices for the authenticated business with search, filtering and pagination.
@@ -299,7 +307,7 @@ const calculateInvoice = async (businessId, optionsOrCustomerId, itemsPayload) =
       // Ad-hoc on-demand item
       item = {
         _id: null,
-        name: payloadItem.name ? payloadItem.name.trim() : 'Custom Item',
+        name: normalizeItemName(payloadItem.name) || 'Custom Item',
         type: payloadItem.type === 'Service' ? 'Service' : 'Product',
         unitPrice: payloadItem.unitPriceOverride || '0.00',
         description: '',
@@ -718,43 +726,68 @@ const finalizeInvoice = async (businessId, invoiceId) => {
   try {
     let finalizedInvoice;
     await session.withTransaction(async () => {
-      // 0. Auto-create catalogue items for any ad-hoc line items
+      // 0. Auto-create catalogue items for any ad-hoc line items (deduplicated by normalized name & type)
       let itemsModified = false;
+      const adHocProductDemand = new Map();
+      const initialStockAtResolve = new Map();
+
       for (const lineItem of invoice.items) {
         if (!lineItem.itemId) {
-          const trimmedName = (lineItem.name || '').trim();
-          let targetItem = await Item.findOne({
-            businessId,
-            name: { $regex: new RegExp(`^${trimmedName}$`, 'i') }
-          }).session(session);
+          const normalizedName = normalizeItemName(lineItem.name) || 'Custom Item';
+          const lineType = lineItem.type === 'Service' ? 'Service' : 'Product';
+          const isProduct = lineType === 'Product';
+          const nameRegex = buildNormalizedNameRegex(normalizedName);
 
-          const isProduct = lineItem.type === 'Product';
+          let targetItem = nameRegex
+            ? await Item.findOne({
+                businessId,
+                type: lineType,
+                name: { $regex: nameRegex }
+              }).session(session)
+            : null;
+
           // Ensure unit price is stored as the price of 1 item
           const unitPriceDecimal = Money.toDecimal128(lineItem.unitPrice);
 
           if (!targetItem) {
             const [createdItem] = await Item.create([{
               businessId,
-              name: trimmedName,
-              type: lineItem.type || 'Product',
+              name: normalizedName,
+              type: lineType,
               unitPrice: unitPriceDecimal,
               taxType: 'Exclusive',
-              currentStock: isProduct ? roundQty(lineItem.quantity) : null,
+              currentStock: isProduct ? 0 : null,
               lowStockThreshold: isProduct ? 5 : null,
               isActive: true
             }], { session });
             targetItem = createdItem;
-          } else if (isProduct && (targetItem.currentStock === null || targetItem.currentStock < roundQty(lineItem.quantity))) {
-            const neededStock = roundQty(lineItem.quantity);
-            await Item.updateOne(
-              { _id: targetItem._id, businessId },
-              { $set: { currentStock: neededStock } },
-              { session }
+          }
+
+          if (isProduct) {
+            const targetIdStr = targetItem._id.toString();
+            if (!initialStockAtResolve.has(targetIdStr)) {
+              initialStockAtResolve.set(targetIdStr, targetItem.currentStock ?? 0);
+            }
+            adHocProductDemand.set(
+              targetIdStr,
+              roundQty((adHocProductDemand.get(targetIdStr) || 0) + roundQty(lineItem.quantity))
             );
           }
 
+          lineItem.name = normalizedName;
           lineItem.itemId = targetItem._id;
           itemsModified = true;
+        }
+      }
+
+      for (const [targetIdStr, neededTotal] of adHocProductDemand.entries()) {
+        const existingStock = roundQty(initialStockAtResolve.get(targetIdStr) ?? 0);
+        if (existingStock < neededTotal) {
+          await Item.updateOne(
+            { _id: targetIdStr, businessId },
+            { $set: { currentStock: neededTotal } },
+            { session }
+          );
         }
       }
 

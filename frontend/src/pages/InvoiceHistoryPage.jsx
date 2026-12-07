@@ -195,13 +195,13 @@ const InvoiceHistoryPage = () => {
       </div>
 
       {/* Quick Status Segmented Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-200/70 rounded-xl w-fit border border-slate-200/90">
+      <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 p-1 bg-slate-200/70 rounded-xl w-full sm:w-fit border border-slate-200/90">
         {STATUS_TABS.map(tab => (
           <button
             key={tab.id || 'all'}
             type="button"
             onClick={() => updateParams({ status: tab.id, page: 1 })}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+            className={`px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               statusFilter === tab.id
                 ? 'bg-white text-indigo-700 shadow-xs ring-1 ring-slate-200/70'
                 : 'text-slate-600 hover:text-slate-900'

@@ -171,7 +171,7 @@ const InvoiceTemplateStudio = ({ form, onSelectTemplate, onSelectAccent }) => {
   return (
     <div className="bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_12px_rgba(15,23,42,0.03)] border border-slate-200/85 rounded-2xl overflow-hidden">
       {/* Studio Header */}
-      <div className="p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="p-4 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
             <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -208,7 +208,7 @@ const InvoiceTemplateStudio = ({ form, onSelectTemplate, onSelectAccent }) => {
       {/* Studio Body */}
       <div className="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-slate-200/80">
         {/* Left Controls: 3 Theme Cards + Accent Swatches */}
-        <div className="xl:col-span-5 p-6 space-y-6 bg-slate-50/40">
+        <div className="xl:col-span-5 min-w-0 p-4 sm:p-6 space-y-6 bg-slate-50/40">
           <div>
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-3">
               Select Printed Invoice Theme
@@ -296,8 +296,8 @@ const InvoiceTemplateStudio = ({ form, onSelectTemplate, onSelectAccent }) => {
         </div>
 
         {/* Right Live Studio Preview Canvas */}
-        <div className="xl:col-span-7 bg-[#E2E8F0]/65 p-5 sm:p-6 flex flex-col">
-          <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="xl:col-span-7 min-w-0 bg-[#E2E8F0]/65 p-3.5 sm:p-6 flex flex-col">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
               <span>{activeMeta.name} — Live Sheet Preview</span>
@@ -307,11 +307,11 @@ const InvoiceTemplateStudio = ({ form, onSelectTemplate, onSelectAccent }) => {
             </span>
           </div>
 
-          <div className="flex-1 overflow-y-auto max-h-[600px] rounded-xl border border-slate-300/80 bg-slate-100/70 p-3 sm:p-4 shadow-inner">
+          <div className="flex-1 overflow-y-auto overflow-x-auto max-h-[600px] rounded-xl border border-slate-300/80 bg-slate-100/70 p-2 sm:p-4 shadow-inner">
             <div className={`${
               activeTemplate === 'compact_thermal'
-                ? 'max-w-[345px] mx-auto bg-white shadow-md rounded-sm p-3 border border-slate-200'
-                : 'bg-white shadow-md rounded-xl p-5 sm:p-6 border border-slate-200/80 origin-top'
+                ? 'max-w-[345px] mx-auto bg-white shadow-md rounded-sm p-2.5 sm:p-3 border border-slate-200'
+                : 'bg-white shadow-md rounded-xl p-3 sm:p-6 border border-slate-200/80 origin-top'
             }`}>
               <InvoiceDocumentRenderer
                 invoice={sampleInvoice}

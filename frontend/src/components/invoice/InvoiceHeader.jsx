@@ -37,7 +37,7 @@ const InvoiceHeader = ({
     return (
       <div className="border-b-2 border-slate-800 pb-4 mb-4 print:pb-3 print:mb-3">
         {/* Top Formal Title Bar */}
-        <div className={`px-3.5 py-2 border border-slate-300 ${accent.classicHeadBg} flex justify-between items-center mb-3`}>
+        <div className={`px-3 sm:px-3.5 py-2 border border-slate-300 ${accent.classicHeadBg} flex flex-wrap justify-between items-center gap-2 mb-3`}>
           <div className="flex items-center gap-2">
             <span className={`text-xs font-black uppercase tracking-widest ${accent.headingAccent}`}>
               {docTitle}
@@ -61,17 +61,17 @@ const InvoiceHeader = ({
 
         {/* Classic 2-Box Masthead */}
         <div className="grid grid-cols-1 sm:grid-cols-12 print:grid-cols-12 border border-slate-300 divide-y sm:divide-y-0 sm:divide-x print:divide-y-0 print:divide-x divide-slate-300">
-          <div className="sm:col-span-7 print:col-span-7 p-3.5 flex items-start gap-3.5">
+          <div className="sm:col-span-7 print:col-span-7 p-3 sm:p-3.5 flex flex-col sm:flex-row print:flex-row items-start gap-3 sm:gap-3.5">
             {businessSnapshot.logoUrl && (
               <img
                 src={businessSnapshot.logoUrl}
                 alt={`${businessSnapshot.name || 'Company'} Logo`}
                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                className="w-14 h-14 object-contain border border-slate-300 bg-white p-1 shrink-0"
+                className="w-12 h-12 sm:w-14 sm:h-14 object-contain border border-slate-300 bg-white p-1 shrink-0"
               />
             )}
-            <div className="min-w-0">
-              <h1 className="text-lg sm:text-xl print:text-base font-black text-slate-950 uppercase tracking-tight leading-tight">
+            <div className="min-w-0 w-full">
+              <h1 className="text-base sm:text-xl print:text-base font-black text-slate-950 uppercase tracking-tight leading-tight break-words">
                 {businessSnapshot.name}
               </h1>
               {businessSnapshot.tagline && (
@@ -143,7 +143,7 @@ const InvoiceHeader = ({
               />
             )}
             <div>
-              <h1 className="text-2xl sm:text-3xl print:text-xl font-extrabold text-slate-900 tracking-tight">
+              <h1 className="text-xl sm:text-3xl print:text-xl font-extrabold text-slate-900 tracking-tight break-words">
                 {businessSnapshot.name}
               </h1>
               {businessSnapshot.tagline && (
@@ -213,7 +213,7 @@ const InvoiceHeader = ({
 
         {/* Right Column: Typographic Document Header & Meta Grid */}
         <div className="w-full sm:w-auto text-left sm:text-right print:text-right shrink-0">
-          <h2 className={`text-2xl sm:text-3xl print:text-2xl font-black tracking-tight uppercase ${accent.headingAccent}`}>
+          <h2 className={`text-xl sm:text-3xl print:text-2xl font-black tracking-tight uppercase ${accent.headingAccent}`}>
             {docTitle}
           </h2>
           <p className={`text-[11px] print:text-[9.5px] font-bold uppercase tracking-widest mt-0.5 mb-3 print:mb-1.5 ${accent.accentText}`}>
@@ -221,19 +221,19 @@ const InvoiceHeader = ({
           </p>
 
           {/* Clean Key-Value Meta Rows */}
-          <div className={`inline-block text-left text-xs print:text-[10px] space-y-1 ${accent.tintBg} print:bg-transparent p-3 print:p-0 rounded-xl border ${accent.tintBorder} print:border-none min-w-[205px]`}>
-            <div className="flex justify-between gap-4">
-              <span className="text-slate-500 font-semibold">Invoice No:</span>
-              <span className="font-mono font-bold text-slate-900">{invoiceNum}</span>
+          <div className={`block sm:inline-block w-full sm:w-auto sm:min-w-[205px] print:inline-block print:w-auto print:min-w-[205px] text-left text-xs print:text-[10px] space-y-1 ${accent.tintBg} print:bg-transparent p-3 print:p-0 rounded-xl border ${accent.tintBorder} print:border-none`}>
+            <div className="flex justify-between gap-3 sm:gap-4">
+              <span className="text-slate-500 font-semibold shrink-0">Invoice No:</span>
+              <span className="font-mono font-bold text-slate-900 text-right">{invoiceNum}</span>
             </div>
-            <div className="flex justify-between gap-4">
-              <span className="text-slate-500 font-semibold">Invoice Date:</span>
-              <span className="text-slate-800 font-medium">{invoiceDate}</span>
+            <div className="flex justify-between gap-3 sm:gap-4">
+              <span className="text-slate-500 font-semibold shrink-0">Invoice Date:</span>
+              <span className="text-slate-800 font-medium text-right">{invoiceDate}</span>
             </div>
             {pos && (
-              <div className="flex justify-between gap-4">
-                <span className="text-slate-500 font-semibold">Place of Supply:</span>
-                <span className="text-slate-800 font-medium">{pos}{posCode ? ` (${posCode})` : ''}</span>
+              <div className="flex justify-between gap-3 sm:gap-4">
+                <span className="text-slate-500 font-semibold shrink-0">Place of Supply:</span>
+                <span className="text-slate-800 font-medium text-right">{pos}{posCode ? ` (${posCode})` : ''}</span>
               </div>
             )}
             {showPaymentStatus && (

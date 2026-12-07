@@ -140,11 +140,12 @@ const GSTReport = () => {
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">GST Compliance &amp; Filing Report</h1>
           <p className="text-sm text-slate-500 mt-1">Tax liability summary, slab breakdowns, and HSN/SAC Table 12 totals for GSTR-1 &amp; GSTR-3B.</p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
           {summary && (
             <Button
               variant="secondary"
               size="sm"
+              className="flex-1 sm:flex-initial"
               onClick={handleExportCSV}
               leftIcon={
                 <svg className="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -158,6 +159,7 @@ const GSTReport = () => {
           <Button
             variant="secondary"
             size="sm"
+            className="flex-1 sm:flex-initial"
             onClick={() => navigate('/reports')}
             leftIcon={
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -171,7 +173,7 @@ const GSTReport = () => {
       </div>
 
       {/* Period Filter & Presets */}
-      <Card className="p-5 sm:p-6">
+      <Card className="p-4 sm:p-6">
         <div className="flex flex-wrap items-center gap-2 mb-4 pb-3 border-b border-slate-100">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Filing Period:</span>
           {[
@@ -281,9 +283,9 @@ const GSTReport = () => {
 
             {totalTaxNum > 0 && (
               <div className="mt-4 bg-white p-4 rounded-2xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                <div className="flex flex-wrap justify-between items-center text-xs font-semibold text-slate-600 mb-2">
+                <div className="flex flex-wrap justify-between items-center gap-2 text-xs font-semibold text-slate-600 mb-2">
                   <span>Tax Liability Split</span>
-                  <div className="flex items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" /> CGST ({cgstPct}%)</span>
                     <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-teal-400" /> SGST ({sgstPct}%)</span>
                     <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-violet-500" /> IGST ({igstPct}%)</span>

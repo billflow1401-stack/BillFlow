@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 const navGroups = [
@@ -101,58 +101,91 @@ const BrandMark = () => (
 
 const Sidebar = () => {
   const location = useLocation();
-  const [isOpen, setIsOpen] = useState(false);
+  const [openedPath, setOpenedPath] = useState(null);
+  const isOpen = openedPath === location.pathname;
+  const closeMenu = () => setOpenedPath(null);
+  const toggleMenu = () => setOpenedPath((prev) => (prev === location.pathname ? null : location.pathname));
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') closeMenu();
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [isOpen]);
 
   return (
     <>
       {/* Mobile top bar */}
-      <div className="md:hidden bg-[#0B0F19] text-white px-4 py-3 flex justify-between items-center shrink-0 border-b border-slate-800/90 sticky top-0 z-30">
-        <Link to="/dashboard" className="flex items-center gap-2.5">
-          <BrandMark />
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-base tracking-tight text-white">BillFlow</span>
-              <span className="text-[9.5px] font-extrabold uppercase tracking-wider px-1.5 py-0.2 bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 rounded">
-                Pro
-              </span>
+      <div className="md:hidden bg-[#0B0F19] text-white px-3 py-2.5 flex justify-between items-center gap-2 shrink-0 border-b border-slate-800/90 sticky top-0 z-30">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={toggleMenu}
+            className="focus:outline-none p-2 -ml-1 rounded-xl text-slate-200 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer shrink-0"
+            aria-label="Toggle Menu"
+          >
+            <svg className="w-5.5 h-5.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              {isOpen ? (
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+              ) : (
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
+              )}
+            </svg>
+          </button>
+
+          <Link to="/dashboard" onClick={closeMenu} className="flex items-center gap-2 min-w-0">
+            <BrandMark />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-base tracking-tight text-white">BillFlow</span>
+                <span className="text-[9.5px] font-extrabold uppercase tracking-wider px-1.5 py-0.2 bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 rounded">
+                  Pro
+                </span>
+              </div>
+              <span className="text-[10px] text-slate-400 block leading-none truncate">Smart GST Suite</span>
             </div>
-            <span className="text-[10px] text-slate-400 block leading-none">Smart GST Suite</span>
-          </div>
-        </Link>
-        <button
-          onClick={() => setIsOpen(!isOpen)}
-          className="focus:outline-none p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors"
-          aria-label="Toggle Menu"
+          </Link>
+        </div>
+
+        <Link
+          to="/invoices/new"
+          onClick={closeMenu}
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 border border-indigo-400/30 shadow-xs shrink-0 transition-colors"
         >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            {isOpen ? (
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-            ) : (
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
-            )}
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.4" d="M12 4v16m8-8H4" />
           </svg>
-        </button>
+          <span>New Bill</span>
+        </Link>
       </div>
 
       {/* Mobile backdrop */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-30 md:hidden"
-          onClick={() => setIsOpen(false)}
+          className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-40 md:hidden"
+          onClick={closeMenu}
+          aria-hidden="true"
         />
       )}
 
       {/* Sidebar Container */}
       <aside
         className={`${
-          isOpen ? 'fixed inset-y-0 left-0 z-40 flex w-72' : 'hidden'
-        } md:flex md:w-[264px] md:sticky md:top-0 md:h-screen bg-[#0B0F19] text-slate-300 flex-shrink-0 flex-col border-r border-slate-800/90 select-none`}
+          isOpen ? 'fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw]' : 'hidden'
+        } md:flex md:w-[264px] md:sticky md:top-0 md:h-screen bg-[#0B0F19] text-slate-300 flex-shrink-0 flex-col border-r border-slate-800/90 select-none overflow-y-auto`}
       >
         {/* Brand header */}
-        <div className="flex items-center justify-between px-5 h-16 border-b border-slate-800/80 shrink-0">
-          <Link to="/dashboard" onClick={() => setIsOpen(false)} className="flex items-center gap-3 group">
+        <div className="flex items-center justify-between px-4 sm:px-5 h-16 border-b border-slate-800/80 shrink-0">
+          <Link to="/dashboard" onClick={closeMenu} className="flex items-center gap-3 group min-w-0">
             <BrandMark />
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="text-white text-base font-extrabold tracking-tight leading-none">
                   BillFlow
@@ -166,13 +199,24 @@ const Sidebar = () => {
               </span>
             </div>
           </Link>
+
+          <button
+            type="button"
+            onClick={closeMenu}
+            className="md:hidden p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer shrink-0"
+            aria-label="Close Menu"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
         </div>
 
         {/* Primary CTA button */}
         <div className="px-4 py-4 border-b border-slate-800/70 shrink-0">
           <Link
             to="/invoices/new"
-            onClick={() => setIsOpen(false)}
+            onClick={closeMenu}
             id="sidebar-create-invoice-btn"
             className="group relative flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-b from-indigo-500 to-indigo-600 hover:from-indigo-400 hover:to-indigo-600 active:scale-[0.98] shadow-[0_2px_12px_rgba(79,70,229,0.4),inset_0_1px_0_rgba(255,255,255,0.22)] border border-indigo-400/30 transition-all duration-150"
           >
@@ -200,7 +244,7 @@ const Sidebar = () => {
                     <Link
                       key={item.path}
                       to={item.path}
-                      onClick={() => setIsOpen(false)}
+                      onClick={closeMenu}
                       className={`relative group flex items-center gap-3 px-3 py-2 text-[13.5px] font-medium rounded-xl transition-all duration-150 ${
                         isActive
                           ? 'bg-indigo-500/15 text-white font-semibold border border-indigo-400/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
@@ -226,7 +270,7 @@ const Sidebar = () => {
         <div className="p-3.5 border-t border-slate-800/80 space-y-2.5 shrink-0 bg-[#080B13]/60">
           <Link
             to="/verify"
-            onClick={() => setIsOpen(false)}
+            onClick={closeMenu}
             className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-xs transition-colors group"
           >
             <span className="flex items-center gap-2 text-slate-300 font-medium">

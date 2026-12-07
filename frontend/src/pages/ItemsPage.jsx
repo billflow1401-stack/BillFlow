@@ -244,7 +244,7 @@ const ItemsPage = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">Products &amp; Services</h1>
             {pagination?.total != null && (
               <Badge variant="neutral" size="sm">
@@ -254,8 +254,9 @@ const ItemsPage = () => {
           </div>
           <p className="text-sm text-slate-500 mt-1">Manage catalog items, unit pricing, stock thresholds, and HSN/SAC tax rules.</p>
         </div>
-        <div className="flex gap-2.5">
+        <div className="flex flex-wrap gap-2.5 w-full sm:w-auto">
           <Button
+            className="flex-1 sm:flex-initial"
             onClick={() => openAddModal('Product')}
             leftIcon={
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -267,6 +268,7 @@ const ItemsPage = () => {
           </Button>
           <Button
             variant="secondary"
+            className="flex-1 sm:flex-initial"
             onClick={() => openAddModal('Service')}
             leftIcon={
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -333,11 +335,11 @@ const ItemsPage = () => {
       </div>
 
       {/* Type Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-200/70 rounded-xl w-fit border border-slate-200/90">
+      <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 p-1 bg-slate-200/70 rounded-xl w-full sm:w-fit border border-slate-200/90">
         {['', 'Product', 'Service'].map(t => (
           <button
             key={t || 'All'}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+            className={`flex-1 sm:flex-initial px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer text-center ${
               filterType === t
                 ? 'bg-white text-indigo-700 shadow-xs ring-1 ring-slate-200/70'
                 : 'text-slate-600 hover:text-slate-900'

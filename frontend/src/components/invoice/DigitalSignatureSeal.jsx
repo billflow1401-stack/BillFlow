@@ -77,11 +77,11 @@ const DigitalSignatureSeal = ({
   return (
     <div className={`${
       template === 'classic_enterprise'
-        ? `pt-4 border border-slate-300 p-4 bg-white ${compact ? 'mt-4' : 'mt-6'}`
-        : `pt-6 border-t border-slate-200 ${compact ? 'mt-6' : 'mt-10'}`
-    } flex flex-col sm:flex-row justify-between items-end gap-6 print:flex-row print:justify-between print:items-end print:break-inside-avoid print:page-break-inside-avoid`}>
+        ? `pt-3 sm:pt-4 border border-slate-300 p-3 sm:p-4 bg-white ${compact ? 'mt-4' : 'mt-6'}`
+        : `pt-5 sm:pt-6 border-t border-slate-200 ${compact ? 'mt-6' : 'mt-10'}`
+    } flex flex-col sm:flex-row justify-between items-start sm:items-end gap-5 sm:gap-6 print:flex-row print:justify-between print:items-end print:break-inside-avoid print:page-break-inside-avoid`}>
       {/* Left: Authentic Document Certification Notice & Scannable QR Code */}
-      <div className="flex items-center gap-3.5 max-w-md">
+      <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 max-w-md w-full min-w-0">
         {qrDataUrl && (
           <div className="flex flex-col items-center bg-white p-1 rounded-lg border border-slate-200/90 shadow-2xs shrink-0">
             <img
@@ -115,11 +115,11 @@ const DigitalSignatureSeal = ({
       </div>
 
       {/* Right: Multi-Tenant Authorized Signatory & Official Seal */}
-      <div className="text-right flex flex-col items-end min-w-[220px]">
+      <div className="w-full sm:w-auto sm:min-w-[220px] print:w-auto print:min-w-[220px] text-left sm:text-right print:text-right flex flex-col items-start sm:items-end print:items-end">
         <p className="text-xs font-bold text-slate-900 tracking-tight">For {businessName}</p>
 
         {/* Signature & Seal Row */}
-        <div className="h-16 flex items-center justify-end gap-3 my-1">
+        <div className="h-16 flex items-center justify-start sm:justify-end print:justify-end gap-3 my-1">
           {/* Company Stamp / Rubber Seal (if uploaded) */}
           {sealUrl ? (
             <img
@@ -136,7 +136,7 @@ const DigitalSignatureSeal = ({
           )}
 
           {/* Authorized Signature Image or Stylized Digital Script */}
-          <div className="flex flex-col items-end justify-center min-w-[120px]">
+          <div className="flex flex-col items-start sm:items-end print:items-end justify-center min-w-0 sm:min-w-[120px] print:min-w-[120px]">
             {signatureUrl ? (
               <img
                 src={signatureUrl}
@@ -152,10 +152,10 @@ const DigitalSignatureSeal = ({
         </div>
 
         {/* Signer Demarcation Line */}
-        <div className="w-48 border-t border-slate-300 pt-1 text-right">
+        <div className="w-full max-w-[12rem] sm:w-48 print:w-48 border-t border-slate-300 pt-1 text-left sm:text-right print:text-right">
           <p className="text-xs font-bold text-slate-900 leading-tight">{signerName}</p>
           <p className="text-[10px] font-medium text-slate-500 leading-tight mt-0.5">{signerDesignation}</p>
-          <div className="mt-1 flex items-center justify-end gap-1 text-[9px] font-semibold text-emerald-700">
+          <div className="mt-1 flex items-center justify-start sm:justify-end print:justify-end gap-1 text-[9px] font-semibold text-emerald-700">
             <svg className="w-2.5 h-2.5 text-emerald-600" fill="currentColor" viewBox="0 0 20 20">
               <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
             </svg>

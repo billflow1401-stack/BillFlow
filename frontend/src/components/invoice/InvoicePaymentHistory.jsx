@@ -17,8 +17,8 @@ const InvoicePaymentHistory = ({ payments = [] }) => {
         <ul className="divide-y divide-slate-100">
           {payments.map((payment, index) => (
             <li key={payment._id || index} className="p-3 sm:p-3.5 bg-white hover:bg-slate-50/50 transition">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs sm:text-sm font-bold text-slate-900 font-mono">
                     {formatCurrency(payment.amount)}
                   </span>

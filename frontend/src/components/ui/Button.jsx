@@ -13,7 +13,7 @@ const Button = ({
   ...props
 }) => {
   const baseStyle =
-    'inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.985] select-none cursor-pointer';
+    'inline-flex items-center justify-center text-center font-semibold rounded-xl transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.985] select-none cursor-pointer';
 
   const variants = {
     primary:

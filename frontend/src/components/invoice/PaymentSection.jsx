@@ -40,7 +40,14 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
 
   const balanceDueNum = parseFloat(invoice.paymentStatus?.balanceDue || 0);
   const enteredAmountNum = parseFloat(amount || 0);
-  const calculatedWaiver = isFinalSettlement && balanceDueNum >= enteredAmountNum
+  const isPayingFullBalance =
+    balanceDueNum > 0 &&
+    amount !== '' &&
+    !isNaN(enteredAmountNum) &&
+    enteredAmountNum >= (balanceDueNum - 0.009);
+  const canOfferFinalSettlement = balanceDueNum > 0 && !isPayingFullBalance;
+  const effectiveFinalSettlement = isFinalSettlement && canOfferFinalSettlement;
+  const calculatedWaiver = effectiveFinalSettlement && balanceDueNum >= enteredAmountNum
     ? Math.max(0, balanceDueNum - enteredAmountNum).toFixed(2)
     : '0.00';
 
@@ -82,8 +89,8 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
         paymentDate: toLocalIsoDateTime(paymentDate),
         referenceNumber: referenceNumber || undefined,
         notes: notes || undefined,
-        isFinalSettlement,
-        settlementReason: isFinalSettlement ? settlementReason : undefined
+        isFinalSettlement: effectiveFinalSettlement,
+        settlementReason: effectiveFinalSettlement ? settlementReason : undefined
       }, {
         headers: {
           'X-Idempotency-Key': idempotencyKey
@@ -167,13 +174,13 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
       )}
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="mb-8 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-100">
+        <form onSubmit={handleSubmit} className="mb-8 bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-xs">
+          <div className="flex flex-wrap justify-between items-center gap-3 mb-4 pb-3 border-b border-slate-100">
             <div>
               <h4 className="text-sm font-bold text-slate-900">Record Payment &amp; Settlement</h4>
               <p className="text-xs text-slate-500">Collect balance or mark agreed verbal settlement</p>
             </div>
-            <div className="text-right">
+            <div className="sm:text-right">
               <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">Current Balance</span>
               <span className="text-base font-extrabold text-slate-900 font-mono tabular-nums">
                 {formatCurrency(balanceDueNum)}
@@ -194,7 +201,14 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
                 max={balanceDueNum}
                 required
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  const nextNum = parseFloat(nextVal);
+                  setAmount(nextVal);
+                  if (balanceDueNum > 0 && nextVal !== '' && !isNaN(nextNum) && nextNum >= (balanceDueNum - 0.009)) {
+                    setIsFinalSettlement(false);
+                  }
+                }}
                 placeholder="0.00"
                 className="block w-full h-10 border border-slate-200 rounded-xl py-2 px-3.5 focus:outline-none focus:ring-4 focus:ring-indigo-500/12 focus:border-indigo-500 text-sm bg-white font-mono font-bold"
               />
@@ -243,66 +257,68 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
               />
             </div>
 
-            {/* FULL & FINAL SETTLEMENT CHECKBOX */}
-            <div className="sm:col-span-2 bg-indigo-50/80 border border-indigo-200/90 rounded-xl p-4">
-              <label className="flex items-start gap-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  id="final-settlement-checkbox"
-                  checked={isFinalSettlement}
-                  onChange={(e) => setIsFinalSettlement(e.target.checked)}
-                  className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-indigo-300 rounded mt-0.5 cursor-pointer"
-                />
-                <div className="flex-1">
-                  <span className="text-xs font-bold text-indigo-950 block">
-                    Mark as Full &amp; Final Settlement (Agreed Verbal Discount / Round-off)
-                  </span>
-                  <span className="text-[11px] text-indigo-800/80 block mt-0.5 leading-snug">
-                    Enable this if the customer negotiated an agreed lower payment or to waive remaining paise. The remaining balance will be recorded as a settlement waiver and the invoice status will become <strong>PAID</strong>.
-                  </span>
-                </div>
-              </label>
+            {/* FULL & FINAL SETTLEMENT CHECKBOX (Hidden when paying full remaining balance) */}
+            {canOfferFinalSettlement && (
+              <div className="sm:col-span-2 bg-indigo-50/80 border border-indigo-200/90 rounded-xl p-4">
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    id="final-settlement-checkbox"
+                    checked={effectiveFinalSettlement}
+                    onChange={(e) => setIsFinalSettlement(e.target.checked)}
+                    className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-indigo-300 rounded mt-0.5 cursor-pointer"
+                  />
+                  <div className="flex-1">
+                    <span className="text-xs font-bold text-indigo-950 block">
+                      Mark as Full &amp; Final Settlement (Agreed Verbal Discount / Round-off)
+                    </span>
+                    <span className="text-[11px] text-indigo-800/80 block mt-0.5 leading-snug">
+                      Enable this if the customer negotiated an agreed lower payment or to waive remaining paise. The remaining balance will be recorded as a settlement waiver and the invoice status will become <strong>PAID</strong>.
+                    </span>
+                  </div>
+                </label>
 
-              {isFinalSettlement && (
-                <div className="mt-3.5 pt-3.5 border-t border-indigo-200/80 space-y-3">
-                  <div className="bg-white rounded-xl p-3.5 border border-indigo-100 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                    <div>
-                      <span className="text-slate-500 block text-[11px]">Agreed Collection:</span>
-                      <span className="font-bold text-slate-900 font-mono text-sm">
-                        {formatCurrency(amount || 0)}
-                      </span>
+                {effectiveFinalSettlement && (
+                  <div className="mt-3.5 pt-3.5 border-t border-indigo-200/80 space-y-3">
+                    <div className="bg-white rounded-xl p-3.5 border border-indigo-100 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                      <div>
+                        <span className="text-slate-500 block text-[11px]">Agreed Collection:</span>
+                        <span className="font-bold text-slate-900 font-mono text-sm">
+                          {formatCurrency(amount || 0)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block text-[11px]">Waived / Settlement Discount:</span>
+                        <span className="font-bold text-amber-700 font-mono text-sm">
+                          {formatCurrency(calculatedWaiver)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block text-[11px]">Invoice Outcome:</span>
+                        <span className="font-bold text-emerald-700 text-sm">₹0.00 Balance (PAID)</span>
+                      </div>
                     </div>
+
                     <div>
-                      <span className="text-slate-500 block text-[11px]">Waived / Settlement Discount:</span>
-                      <span className="font-bold text-amber-700 font-mono text-sm">
-                        {formatCurrency(calculatedWaiver)}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block text-[11px]">Invoice Outcome:</span>
-                      <span className="font-bold text-emerald-700 text-sm">₹0.00 Balance (PAID)</span>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-indigo-950 mb-1.5">
+                        Reason for Settlement Discount
+                      </label>
+                      <select
+                        value={settlementReason}
+                        onChange={(e) => setSettlementReason(e.target.value)}
+                        className="block w-full h-10 border border-indigo-200 rounded-xl py-2 px-3 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800"
+                      >
+                        <option value="Customer Verbal Negotiation / Agreed Discount">Customer Verbal Negotiation / Agreed Discount</option>
+                        <option value="Round-off / Decimal adjustment">Round-off / Decimal adjustment (paise / negligible amount)</option>
+                        <option value="Goodwill / Regular Customer Discount">Goodwill / Regular Customer Discount</option>
+                        <option value="Bad Debt / Balance Write-off">Bad Debt / Balance Write-off</option>
+                        <option value="Custom Negotiation">Custom Note</option>
+                      </select>
                     </div>
                   </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-indigo-950 mb-1.5">
-                      Reason for Settlement Discount
-                    </label>
-                    <select
-                      value={settlementReason}
-                      onChange={(e) => setSettlementReason(e.target.value)}
-                      className="block w-full h-10 border border-indigo-200 rounded-xl py-2 px-3 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800"
-                    >
-                      <option value="Customer Verbal Negotiation / Agreed Discount">Customer Verbal Negotiation / Agreed Discount</option>
-                      <option value="Round-off / Decimal adjustment">Round-off / Decimal adjustment (paise / negligible amount)</option>
-                      <option value="Goodwill / Regular Customer Discount">Goodwill / Regular Customer Discount</option>
-                      <option value="Bad Debt / Balance Write-off">Bad Debt / Balance Write-off</option>
-                      <option value="Custom Negotiation">Custom Note</option>
-                    </select>
-                  </div>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            )}
 
             <div className="sm:col-span-2">
               <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Notes / Remarks</label>
@@ -317,7 +333,7 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
             </div>
           </div>
 
-          <div className="mt-5 flex justify-end items-center gap-2.5 pt-4 border-t border-slate-100">
+          <div className="mt-5 flex flex-wrap justify-end items-center gap-2.5 pt-4 border-t border-slate-100">
             <Button
               type="button"
               variant="secondary"

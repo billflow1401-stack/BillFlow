@@ -20,6 +20,58 @@ const normalizePhone = (p) => {
     : (d.length === 11 && d.startsWith('0') ? d.slice(1) : d);
 };
 
+const normalizeItemName = (name) => String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+const findCatalogMatch = (catalogItems, rawName, preferredType) => {
+  const norm = normalizeItemName(rawName);
+  if (!norm) return null;
+  return (
+    catalogItems.find(it => normalizeItemName(it.name) === norm && (!preferredType || it.type === preferredType)) ||
+    catalogItems.find(it => normalizeItemName(it.name) === norm) ||
+    null
+  );
+};
+
+const levenshteinDistance = (a, b) => {
+  const m = a.length;
+  const n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+    }
+  }
+  return dp[m][n];
+};
+
+const extractNumericTokens = (str) => (String(str).match(/\d+(?:\.\d+)?/g) || []).join(',');
+
+const findSimilarCatalogItem = (catalogItems, rawName, preferredType) => {
+  const norm = normalizeItemName(rawName);
+  if (norm.length < 5) return null;
+  const inputNums = extractNumericTokens(norm);
+  let best = null;
+  let bestDist = Infinity;
+
+  for (const it of catalogItems) {
+    const candNorm = normalizeItemName(it.name);
+    if (!candNorm || candNorm === norm) continue;
+    if (extractNumericTokens(candNorm) !== inputNums) continue;
+    if (Math.abs(candNorm.length - norm.length) > 2) continue;
+
+    const dist = levenshteinDistance(norm, candNorm);
+    const maxAllowed = norm.length >= 10 ? 2 : 1;
+    if (dist <= maxAllowed && (dist < bestDist || (dist === bestDist && it.type === preferredType))) {
+      best = it;
+      bestDist = dist;
+    }
+  }
+  return best;
+};
+
 const PAYMENT_METHOD_ICONS = {
   Cash: (
     <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -149,6 +201,17 @@ const InvoiceCreatePage = () => {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
+  const previewGrandTotalNum = preview?.summary?.grandTotal ? Number(preview.summary.grandTotal) : 0;
+  const parsedPaymentNum = Number(paymentAmount);
+  const canOfferFinalSettlement =
+    paymentMethod !== 'Unpaid' &&
+    previewGrandTotalNum > 0 &&
+    paymentAmount !== '' &&
+    !isNaN(parsedPaymentNum) &&
+    parsedPaymentNum >= 0 &&
+    parsedPaymentNum < (previewGrandTotalNum - 0.009);
+  const effectiveFinalSettlement = isFinalSettlement && canOfferFinalSettlement;
+
   const navigate = useNavigate();
   const location = useLocation();
   const queryParams = new URLSearchParams(location.search);
@@ -246,9 +309,17 @@ const InvoiceCreatePage = () => {
 
   const fetchItems = async () => {
     try {
-      const res = await api.get('/items');
-      const data = res.data;
-      if (data) setItems(data.data.items);
+      const allItems = [];
+      let currentPage = 1;
+      let hasNext = true;
+      while (hasNext && currentPage <= 50) {
+        const res = await api.get('/items', { params: { page: currentPage, limit: 100 } });
+        const batch = res.data?.data?.items || [];
+        allItems.push(...batch);
+        hasNext = Boolean(res.data?.data?.pagination?.hasNext);
+        currentPage += 1;
+      }
+      setItems(allItems);
     } catch (err) {
       console.error('Failed to fetch items', err);
     }
@@ -331,14 +402,10 @@ const InvoiceCreatePage = () => {
   }, [lineItems, selectedCustomer, billingMode, quickCustomer, registeredPlaceOfSupply, registeredDeliveryState, showPhoneOnInvoice]);
 
   useEffect(() => {
-    if (isAnonymous && !isFinalSettlement) {
-      if (preview?.summary?.grandTotal != null) {
-        setPaymentAmount(String(preview.summary.grandTotal));
-      }
-    } else if (!isCustomPaymentAmount && !isFinalSettlement && preview?.summary?.grandTotal != null) {
+    if (!isCustomPaymentAmount && !effectiveFinalSettlement && preview?.summary?.grandTotal != null) {
       setPaymentAmount(String(preview.summary.grandTotal));
     }
-  }, [preview?.summary?.grandTotal, isCustomPaymentAmount, isAnonymous, isFinalSettlement]);
+  }, [preview?.summary?.grandTotal, isCustomPaymentAmount, effectiveFinalSettlement]);
 
   const calculatePreview = async (validLineItems, getIgnore = () => false) => {
     try {
@@ -499,12 +566,12 @@ const InvoiceCreatePage = () => {
       const grandTotalNum = preview?.summary?.grandTotal ? Number(preview.summary.grandTotal) : 0;
       const amtNum = Number(paymentAmount);
 
-      if (isAnonymous && !isFinalSettlement) {
+      if (isAnonymous && !effectiveFinalSettlement) {
         if (grandTotalNum > 0 && Math.abs(amtNum - grandTotalNum) > 0.01) {
           setError('Anonymous walk-in customers must pay the full invoice amount at checkout. Enable "Full & Final Settlement" for agreed verbal discount/round-off, or add customer details for partial payment.');
           return;
         }
-      } else if (isFinalSettlement) {
+      } else if (effectiveFinalSettlement) {
         if (paymentAmount === '' || isNaN(amtNum) || amtNum < 0) {
           setError('Please enter a valid settlement amount (₹0.00 or more).');
           return;
@@ -547,34 +614,34 @@ const InvoiceCreatePage = () => {
 
       if (paymentMethod !== 'Unpaid') {
         const grandTotal = Number(finalizedInvoice.summary?.grandTotal || 0);
-        const amtToPay = !isCustomPaymentAmount && !isFinalSettlement && grandTotal > 0
+        const amtToPay = !isCustomPaymentAmount && !effectiveFinalSettlement && grandTotal > 0
           ? grandTotal
           : Number(paymentAmount || 0);
 
-        if (amtToPay > 0 || (isFinalSettlement && amtToPay >= 0)) {
+        if (amtToPay > 0 || (effectiveFinalSettlement && amtToPay >= 0)) {
           try {
-            const waiverAmount = isFinalSettlement ? Math.max(0, grandTotal - amtToPay) : 0;
-            const defaultNote = isFinalSettlement
+            const waiverAmount = effectiveFinalSettlement ? Math.max(0, grandTotal - amtToPay) : 0;
+            const defaultNote = effectiveFinalSettlement
               ? `${settlementReason}${waiverAmount > 0.009 ? ` (Waived ${formatCurrency(waiverAmount)})` : ''}`
               : (amtToPay >= grandTotal - 0.001 ? 'Full payment at creation' : 'Partial payment at creation');
 
             await api.post(`/invoices/${draftId}/payments`, {
               amount: String(amtToPay.toFixed(2)),
-              method: amtToPay === 0 && isFinalSettlement ? 'Settlement Discount' : paymentMethod,
+              method: amtToPay === 0 && effectiveFinalSettlement ? 'Settlement Discount' : paymentMethod,
               paymentDate: new Date().toISOString(),
               referenceNumber: paymentReference ? paymentReference.trim() : undefined,
               notes: paymentNotes ? paymentNotes.trim() : defaultNote,
-              isFinalSettlement,
-              settlementReason: isFinalSettlement ? settlementReason : undefined
+              isFinalSettlement: effectiveFinalSettlement,
+              settlementReason: effectiveFinalSettlement ? settlementReason : undefined
             }, {
               headers: {
                 'X-Idempotency-Key': crypto.randomUUID()
               }
             });
 
-            const isFull = isFinalSettlement || amtToPay >= grandTotal - 0.001;
-            const balanceLeft = isFinalSettlement ? 0 : Math.max(0, grandTotal - amtToPay);
-            if (isFinalSettlement && waiverAmount > 0.009) {
+            const isFull = effectiveFinalSettlement || amtToPay >= grandTotal - 0.001;
+            const balanceLeft = effectiveFinalSettlement ? 0 : Math.max(0, grandTotal - amtToPay);
+            if (effectiveFinalSettlement && waiverAmount > 0.009) {
               alert(`Invoice Finalized & Settled in Full! Number: ${finalizedInvoice.invoiceNumber} (${formatCurrency(amtToPay)} collected via ${paymentMethod}, Agreed Waiver: ${formatCurrency(waiverAmount)})`);
             } else if (isFull) {
               alert(`Invoice Finalized & Paid! Number: ${finalizedInvoice.invoiceNumber} (${formatCurrency(amtToPay)} settled in full via ${paymentMethod})`);
@@ -607,14 +674,13 @@ const InvoiceCreatePage = () => {
     const amountNum = Number(paymentAmount) || 0;
     const isUnpaid = paymentMethod === 'Unpaid';
     const isOver = grandTotalNum > 0 && amountNum > (grandTotalNum + 0.009);
-    const calculatedWaiver = isFinalSettlement && grandTotalNum >= amountNum
+    const calculatedWaiver = effectiveFinalSettlement && grandTotalNum >= amountNum
       ? Math.max(0, grandTotalNum - amountNum)
       : 0;
-    const isSettledInFull = isFinalSettlement && !isOver && grandTotalNum > 0;
+    const isSettledInFull = effectiveFinalSettlement && !isOver && grandTotalNum > 0;
     const isFull = !isSettledInFull && grandTotalNum > 0 && Math.abs(amountNum - grandTotalNum) < 0.01;
-    const isPartial = !isFinalSettlement && grandTotalNum > 0 && amountNum > 0 && amountNum < (grandTotalNum - 0.009);
-    const balanceDue = isFinalSettlement ? 0 : Math.max(0, grandTotalNum - amountNum);
-    const isReadOnlyAmount = isAnonymous && !isFinalSettlement;
+    const isPartial = !effectiveFinalSettlement && grandTotalNum > 0 && amountNum > 0 && amountNum < (grandTotalNum - 0.009);
+    const balanceDue = effectiveFinalSettlement ? 0 : Math.max(0, grandTotalNum - amountNum);
 
     const allMethods = [
       { id: 'Cash', label: 'Cash' },
@@ -630,7 +696,7 @@ const InvoiceCreatePage = () => {
       : allMethods;
 
     return (
-      <Card className="p-6">
+      <Card className="p-4 sm:p-6">
         <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-100 flex-wrap gap-2">
           <div className="flex items-center gap-2.5">
             <span className="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">3</span>
@@ -668,7 +734,7 @@ const InvoiceCreatePage = () => {
         </div>
 
         {/* Method Selection Tiles */}
-        <div className={`grid grid-cols-2 sm:grid-cols-3 ${isAnonymous ? 'md:grid-cols-5' : 'md:grid-cols-6'} gap-2`} role="radiogroup" aria-label="Payment Method">
+        <div className={`grid grid-cols-2 sm:grid-cols-3 ${isAnonymous ? 'xl:grid-cols-5' : 'xl:grid-cols-6'} gap-2`} role="radiogroup" aria-label="Payment Method">
           {methods.map(m => {
             const isSelected = paymentMethod === m.id;
             return (
@@ -677,7 +743,7 @@ const InvoiceCreatePage = () => {
                 type="button"
                 id={`pay-method-${m.id.toLowerCase().replace(/\s+/g, '-')}`}
                 onClick={() => setPaymentMethod(m.id)}
-                className={`flex flex-col sm:flex-row items-center justify-center gap-1.5 py-2.5 px-2.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                className={`flex flex-col sm:flex-row xl:flex-col items-center justify-center gap-1 sm:gap-1.5 xl:gap-1 py-2.5 px-2 rounded-xl text-xs xl:text-[11.5px] font-semibold border transition-all cursor-pointer text-center ${
                   isSelected
                     ? m.id === 'Unpaid'
                       ? 'bg-amber-600 text-white border-amber-700 shadow-sm ring-2 ring-amber-500/25'
@@ -688,7 +754,7 @@ const InvoiceCreatePage = () => {
                 <span className={isSelected ? 'text-white' : 'text-slate-500'}>
                   {PAYMENT_METHOD_ICONS[m.id]}
                 </span>
-                <span className="truncate">{m.label}</span>
+                <span className="leading-tight">{m.label}</span>
               </button>
             );
           })}
@@ -724,7 +790,7 @@ const InvoiceCreatePage = () => {
                 )}
               </div>
 
-              {grandTotalNum > 0 && (!isFull || isFinalSettlement) && (
+              {grandTotalNum > 0 && (!isFull || effectiveFinalSettlement) && (
                 <button
                   type="button"
                   id="pay-full-btn"
@@ -743,7 +809,7 @@ const InvoiceCreatePage = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-start">
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                  {isFinalSettlement ? 'Agreed Amount to Pay (₹) *' : 'Amount to Pay (₹) *'}
+                  {effectiveFinalSettlement ? 'Agreed Amount to Pay (₹) *' : 'Amount to Pay (₹) *'}
                 </label>
                 <div className="relative">
                   <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500 font-bold text-sm pointer-events-none">
@@ -751,20 +817,22 @@ const InvoiceCreatePage = () => {
                   </span>
                   <input
                     id="payment-amount-input"
-                    type={isReadOnlyAmount ? 'text' : 'number'}
-                    step={isReadOnlyAmount ? undefined : '0.01'}
-                    min={isReadOnlyAmount ? undefined : (isFinalSettlement ? '0' : '0.01')}
-                    readOnly={isReadOnlyAmount}
+                    type="number"
+                    step="0.01"
+                    min={effectiveFinalSettlement ? '0' : '0.01'}
                     placeholder="0.00"
-                    value={isReadOnlyAmount ? (grandTotalNum > 0 ? Number(grandTotalNum).toFixed(2) : '0.00') : paymentAmount}
-                    onChange={isReadOnlyAmount ? undefined : (e => {
+                    value={paymentAmount}
+                    onChange={e => {
+                      const nextVal = e.target.value;
+                      const nextNum = Number(nextVal);
                       setIsCustomPaymentAmount(true);
-                      setPaymentAmount(e.target.value);
-                    })}
+                      setPaymentAmount(nextVal);
+                      if (grandTotalNum > 0 && nextVal !== '' && !isNaN(nextNum) && nextNum >= (grandTotalNum - 0.009)) {
+                        setIsFinalSettlement(false);
+                      }
+                    }}
                     className={`block w-full h-10 pl-8 pr-3.5 py-2 text-sm font-mono font-bold rounded-xl border transition-all focus:outline-none focus:ring-4 ${
-                      isReadOnlyAmount
-                        ? 'border-emerald-400 bg-emerald-50/40 text-emerald-900 cursor-not-allowed'
-                        : isOver
+                      isOver
                         ? 'border-rose-400 focus:ring-rose-500/15 focus:border-rose-500 bg-rose-50/30 text-rose-900'
                         : isSettledInFull || isFull
                         ? 'border-emerald-400 focus:ring-emerald-500/15 focus:border-emerald-500 bg-emerald-50/20 text-emerald-900'
@@ -815,69 +883,71 @@ const InvoiceCreatePage = () => {
               </p>
             )}
 
-            {/* FULL & FINAL SETTLEMENT CHECKBOX (Agreed Verbal Discount / Round-off) */}
-            <div className="bg-indigo-50/75 border border-indigo-200/80 rounded-xl p-4">
-              <label className="flex items-start gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  id="create-final-settlement-checkbox"
-                  checked={isFinalSettlement}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setIsFinalSettlement(checked);
-                    if (!checked && isAnonymous && grandTotalNum > 0) {
-                      setIsCustomPaymentAmount(false);
-                      setPaymentAmount(String(grandTotalNum));
-                    }
-                  }}
-                  className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-indigo-300 rounded mt-0.5 cursor-pointer"
-                />
-                <div className="flex-1">
-                  <span className="text-xs font-bold text-indigo-950 block">
-                    Mark as Full &amp; Final Settlement (Agreed Verbal Discount / Round-off)
-                  </span>
-                  <span className="text-[11px] text-indigo-800/80 block mt-0.5 leading-snug">
-                    Enable when the customer negotiates an agreed lower payment right now (e.g. ₹6,000 on a ₹6,500 bill) or to waive paise. Remaining balance is recorded as a settlement waiver and invoice closes as <strong>PAID</strong>.
-                  </span>
-                </div>
-              </label>
-
-              {isFinalSettlement && (
-                <div className="mt-3.5 pt-3.5 border-t border-indigo-200/80 space-y-3">
-                  <div className="bg-white rounded-xl p-3.5 border border-indigo-100 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs shadow-2xs">
-                    <div>
-                      <span className="text-slate-500 block text-[11px] font-medium">Agreed Collection</span>
-                      <span className="font-bold text-slate-900 font-mono text-sm mt-0.5 block">
-                        {formatCurrency(amountNum)}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block text-[11px] font-medium">Waived / Settlement Discount</span>
-                      <span className="font-bold text-amber-700 font-mono text-sm mt-0.5 block">
-                        {formatCurrency(calculatedWaiver)}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block text-[11px] font-medium">Invoice Outcome</span>
-                      <span className="font-bold text-emerald-700 text-sm mt-0.5 block">₹0.00 Balance (PAID)</span>
-                    </div>
+            {/* FULL & FINAL SETTLEMENT CHECKBOX (Only shown when paying less than full bill) */}
+            {canOfferFinalSettlement && (
+              <div className="bg-indigo-50/75 border border-indigo-200/80 rounded-xl p-4">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    id="create-final-settlement-checkbox"
+                    checked={effectiveFinalSettlement}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setIsFinalSettlement(checked);
+                      if (!checked && isAnonymous && grandTotalNum > 0) {
+                        setIsCustomPaymentAmount(false);
+                        setPaymentAmount(String(grandTotalNum));
+                      }
+                    }}
+                    className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-indigo-300 rounded mt-0.5 cursor-pointer"
+                  />
+                  <div className="flex-1">
+                    <span className="text-xs font-bold text-indigo-950 block">
+                      Mark as Full &amp; Final Settlement (Agreed Verbal Discount / Round-off)
+                    </span>
+                    <span className="text-[11px] text-indigo-800/80 block mt-0.5 leading-snug">
+                      Enable when the customer negotiates an agreed lower payment right now (e.g. ₹6,000 on a ₹6,500 bill) or to waive paise. Remaining balance is recorded as a settlement waiver and invoice closes as <strong>PAID</strong>.
+                    </span>
                   </div>
+                </label>
 
-                  <Select
-                    label="Reason for Settlement Discount"
-                    id="create-settlement-reason-select"
-                    value={settlementReason}
-                    onChange={(e) => setSettlementReason(e.target.value)}
-                  >
-                    <option value="Customer Verbal Negotiation / Agreed Discount">Customer Verbal Negotiation / Agreed Discount</option>
-                    <option value="Round-off / Decimal adjustment">Round-off / Decimal adjustment (paise / negligible amount)</option>
-                    <option value="Goodwill / Regular Customer Discount">Goodwill / Regular Customer Discount</option>
-                    <option value="Bad Debt / Balance Write-off">Bad Debt / Balance Write-off</option>
-                    <option value="Custom Negotiation">Custom Note</option>
-                  </Select>
-                </div>
-              )}
-            </div>
+                {effectiveFinalSettlement && (
+                  <div className="mt-3.5 pt-3.5 border-t border-indigo-200/80 space-y-3">
+                    <div className="bg-white rounded-xl p-3.5 border border-indigo-100 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs shadow-2xs">
+                      <div>
+                        <span className="text-slate-500 block text-[11px] font-medium">Agreed Collection</span>
+                        <span className="font-bold text-slate-900 font-mono text-sm mt-0.5 block">
+                          {formatCurrency(amountNum)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block text-[11px] font-medium">Waived / Settlement Discount</span>
+                        <span className="font-bold text-amber-700 font-mono text-sm mt-0.5 block">
+                          {formatCurrency(calculatedWaiver)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block text-[11px] font-medium">Invoice Outcome</span>
+                        <span className="font-bold text-emerald-700 text-sm mt-0.5 block">₹0.00 Balance (PAID)</span>
+                      </div>
+                    </div>
+
+                    <Select
+                      label="Reason for Settlement Discount"
+                      id="create-settlement-reason-select"
+                      value={settlementReason}
+                      onChange={(e) => setSettlementReason(e.target.value)}
+                    >
+                      <option value="Customer Verbal Negotiation / Agreed Discount">Customer Verbal Negotiation / Agreed Discount</option>
+                      <option value="Round-off / Decimal adjustment">Round-off / Decimal adjustment (paise / negligible amount)</option>
+                      <option value="Goodwill / Regular Customer Discount">Goodwill / Regular Customer Discount</option>
+                      <option value="Bad Debt / Balance Write-off">Bad Debt / Balance Write-off</option>
+                      <option value="Custom Negotiation">Custom Note</option>
+                    </Select>
+                  </div>
+                )}
+              </div>
+            )}
 
             {isAnonymous && (
               <div className="pt-2 border-t border-slate-200/70 flex items-center justify-between text-xs text-slate-500 flex-wrap gap-2">
@@ -919,16 +989,16 @@ const InvoiceCreatePage = () => {
   const grandTotalNum = preview?.summary?.grandTotal ? Number(preview.summary.grandTotal) : 0;
   const amtNum = Number(paymentAmount) || 0;
   const isPaymentInvalid = paymentMethod !== 'Unpaid' && (
-    paymentAmount === '' || isNaN(amtNum) || (isFinalSettlement ? amtNum < 0 : amtNum <= 0) || (grandTotalNum > 0 && amtNum > grandTotalNum + 0.009)
+    paymentAmount === '' || isNaN(amtNum) || (effectiveFinalSettlement ? amtNum < 0 : amtNum <= 0) || (grandTotalNum > 0 && amtNum > grandTotalNum + 0.009)
   );
-  const waiverAmt = isFinalSettlement && grandTotalNum >= amtNum ? Math.max(0, grandTotalNum - amtNum) : 0;
+  const waiverAmt = effectiveFinalSettlement && grandTotalNum >= amtNum ? Math.max(0, grandTotalNum - amtNum) : 0;
 
   let finalizeLabel = 'Finalize Invoice';
   if (loading) {
     finalizeLabel = 'Finalizing...';
   } else if (paymentMethod === 'Unpaid') {
     finalizeLabel = 'Finalize Invoice (Unpaid)';
-  } else if (isFinalSettlement && grandTotalNum > 0) {
+  } else if (effectiveFinalSettlement && grandTotalNum > 0) {
     finalizeLabel = waiverAmt > 0.009
       ? `Finalize & Settle Full (₹${amtNum.toFixed(2)} • Waive ₹${waiverAmt.toFixed(2)})`
       : `Finalize & Settle Full (₹${amtNum.toFixed(2)} via ${paymentMethod})`;
@@ -943,11 +1013,11 @@ const InvoiceCreatePage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] pb-16 antialiased">
+    <div className="min-h-screen bg-[#F8FAFC] pb-16 antialiased overflow-x-clip">
       {/* Studio Top Bar */}
       <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <Button
               type="button"
               variant="secondary"
@@ -960,15 +1030,16 @@ const InvoiceCreatePage = () => {
                 </svg>
               }
             >
-              Dashboard
+              <span className="hidden sm:inline">Dashboard</span>
+              <span className="sm:hidden">Back</span>
             </Button>
             <div className="h-5 w-px bg-slate-200 hidden sm:block" />
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <h1 className="text-sm sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">
                   {isEditing ? 'Edit Draft Invoice' : 'Billing Studio'}
                 </h1>
-                <Badge status={billingMode === 'General' ? 'info' : 'success'} size="xs" dot>
+                <Badge status={billingMode === 'General' ? 'info' : 'success'} size="xs" dot className="shrink-0">
                   {billingMode === 'General' ? 'Fast Walk-in' : 'B2B Registered'}
                 </Badge>
               </div>
@@ -992,9 +1063,9 @@ const InvoiceCreatePage = () => {
       </header>
 
       {/* Main Split Studio Workspace */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6">
         {error && (
-          <div className="mb-6 bg-rose-50 text-rose-800 p-4 rounded-2xl border border-rose-200 text-xs font-semibold flex items-center gap-2.5 shadow-2xs">
+          <div className="mb-5 sm:mb-6 bg-rose-50 text-rose-800 p-3.5 sm:p-4 rounded-2xl border border-rose-200 text-xs font-semibold flex items-center gap-2.5 shadow-2xs">
             <svg className="w-5 h-5 text-rose-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0114 0z" />
             </svg>
@@ -1002,11 +1073,11 @@ const InvoiceCreatePage = () => {
           </div>
         )}
 
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6 items-start">
           {/* LEFT WORKSPACE: Interactive Builder (8 cols) */}
-          <div className="xl:col-span-8 space-y-6">
+          <div className="xl:col-span-8 min-w-0 space-y-5 sm:space-y-6">
             {/* Step 1: Billing Mode & Customer Identity */}
-            <Card className="p-6">
+            <Card className="p-4 sm:p-6">
               <div className="flex items-center gap-2.5 mb-4 pb-3 border-b border-slate-100">
                 <span className="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">1</span>
                 <div>
@@ -1343,7 +1414,7 @@ const InvoiceCreatePage = () => {
             </Card>
 
             {/* Step 2: Line Items Builder */}
-            <Card className="p-6 overflow-visible">
+            <Card className="p-4 sm:p-6 overflow-visible">
               <div className="flex items-center justify-between gap-4 mb-4 pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2.5">
                   <span className="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">2</span>
@@ -1361,6 +1432,13 @@ const InvoiceCreatePage = () => {
                 {lineItems.map((li, index) => {
                   const chosen = items.find(i => i._id === li.itemId);
                   const isCustom = !li.itemId && Boolean(li.itemName?.trim());
+                  const similarMatch = isCustom ? findSimilarCatalogItem(items, li.itemName, li.itemType) : null;
+                  const hasCustomPriceOverride = Boolean(
+                    chosen &&
+                    li.unitPriceOverride !== '' &&
+                    li.unitPriceOverride != null &&
+                    Math.abs(Number(li.unitPriceOverride) - Number(chosen.unitPrice)) > 0.001
+                  );
                   const unitP = Number(li.unitPriceOverride || chosen?.unitPrice || 0);
                   const q = Number(li.quantity || 1);
                   const disc = Number(li.discount || 0);
@@ -1369,12 +1447,12 @@ const InvoiceCreatePage = () => {
                   return (
                     <div
                       key={li._id}
-                      className="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/85 hover:border-slate-300/90 transition-colors space-y-3"
+                      className="bg-slate-50/80 p-3.5 sm:p-4 rounded-2xl border border-slate-200/85 hover:border-slate-300/90 transition-colors space-y-3"
                     >
                       {/* Row Top: Index + Combobox + Remove */}
-                      <div className="flex flex-wrap lg:flex-nowrap gap-3 items-start">
-                        <div className="w-full lg:flex-1 min-w-[230px] relative line-item-combobox">
-                          <div className="flex items-center justify-between mb-1.5">
+                      <div className="grid grid-cols-12 lg:flex lg:flex-nowrap gap-2.5 sm:gap-3 items-start">
+                        <div className="col-span-12 lg:flex-1 lg:min-w-[230px] min-w-0 relative line-item-combobox">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
                             <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                               Item #{index + 1} · Product / Service Name
                             </label>
@@ -1395,14 +1473,18 @@ const InvoiceCreatePage = () => {
                               autoComplete="off"
                               onChange={e => {
                                 const val = e.target.value;
-                                const match = items.find(it => it.name.toLowerCase() === val.trim().toLowerCase());
+                                const currentRow = lineItems[index];
+                                const match = findCatalogMatch(items, val, currentRow.itemType);
+                                const switchedCatalogItem = Boolean(match && currentRow.itemId && match._id !== currentRow.itemId);
                                 const newItems = [...lineItems];
                                 newItems[index] = {
-                                  ...newItems[index],
+                                  ...currentRow,
                                   itemName: val,
                                   itemId: match ? match._id : '',
-                                  itemType: match ? match.type : (newItems[index].itemType || 'Product'),
-                                  ...(match && !newItems[index].unitPriceOverride ? { unitPriceOverride: String(match.unitPrice) } : {})
+                                  itemType: match ? match.type : (currentRow.itemType || 'Product'),
+                                  ...(match && (!currentRow.unitPriceOverride || switchedCatalogItem)
+                                    ? { unitPriceOverride: String(match.unitPrice) }
+                                    : {})
                                 };
                                 setLineItems(newItems);
                                 setOpenDropdownIndex(index);
@@ -1433,13 +1515,13 @@ const InvoiceCreatePage = () => {
                               className="absolute z-50 left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-[0_20px_40px_-10px_rgba(15,23,42,0.2)] max-h-60 overflow-y-auto divide-y divide-slate-100"
                             >
                               {(() => {
-                                const query = (li.itemName || '').trim().toLowerCase();
+                                const query = normalizeItemName(li.itemName);
                                 const filtered = query
                                   ? items.filter(it =>
-                                      it.name.toLowerCase().includes(query) ||
+                                      normalizeItemName(it.name).includes(query) ||
                                       (it.description && it.description.toLowerCase().includes(query)) ||
                                       (it.sku && it.sku.toLowerCase().includes(query)) ||
-                                      (it.hsnSac && it.hsnSac.includes(query))
+                                      (it.hsnSac && it.hsnSac.toLowerCase().includes(query))
                                     )
                                   : items;
 
@@ -1497,7 +1579,7 @@ const InvoiceCreatePage = () => {
                           )}
                         </div>
 
-                        <div className="w-24 sm:w-28">
+                        <div className="col-span-4 sm:col-span-3 lg:w-24 lg:shrink-0">
                           <Input
                             id={`line-item-qty-${index}`}
                             label="Qty"
@@ -1509,7 +1591,7 @@ const InvoiceCreatePage = () => {
                           />
                         </div>
 
-                        <div className="w-36 sm:w-40">
+                        <div className="col-span-8 sm:col-span-4 lg:w-36 lg:shrink-0">
                           <Input
                             id={`line-item-price-${index}`}
                             label="Unit Price (₹)"
@@ -1521,7 +1603,7 @@ const InvoiceCreatePage = () => {
                           />
                         </div>
 
-                        <div className="w-28 sm:w-32">
+                        <div className="col-span-9 sm:col-span-4 lg:w-32 lg:shrink-0">
                           <Input
                             id={`line-item-discount-${index}`}
                             label="Discount (₹)"
@@ -1532,11 +1614,11 @@ const InvoiceCreatePage = () => {
                           />
                         </div>
 
-                        <div className="pt-6">
+                        <div className="col-span-3 sm:col-span-1 lg:w-auto lg:shrink-0 pt-[22px]">
                           <button
                             type="button"
                             onClick={() => removeLineItem(index)}
-                            className="h-10 px-3 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 hover:text-rose-700 transition-colors flex items-center justify-center cursor-pointer"
+                            className="w-full sm:w-auto h-10 px-3 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 hover:text-rose-700 transition-colors flex items-center justify-center cursor-pointer"
                             title="Remove line item"
                             aria-label="Remove line item"
                           >
@@ -1556,8 +1638,15 @@ const InvoiceCreatePage = () => {
                               name={`itemType-${index}-Product`}
                               checked={li.itemType === 'Product'}
                               onChange={() => {
+                                const currentRow = lineItems[index];
+                                const matchedForType = findCatalogMatch(items, currentRow.itemName, 'Product');
+                                const exactSameTypeMatch = matchedForType && matchedForType.type === 'Product' ? matchedForType : null;
                                 const newItems = [...lineItems];
-                                newItems[index] = { ...newItems[index], itemType: 'Product' };
+                                newItems[index] = {
+                                  ...currentRow,
+                                  itemType: 'Product',
+                                  itemId: exactSameTypeMatch ? exactSameTypeMatch._id : ''
+                                };
                                 setLineItems(newItems);
                               }}
                               className="w-3.5 h-3.5 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 cursor-pointer"
@@ -1571,8 +1660,15 @@ const InvoiceCreatePage = () => {
                               name={`itemType-${index}-Service`}
                               checked={li.itemType === 'Service'}
                               onChange={() => {
+                                const currentRow = lineItems[index];
+                                const matchedForType = findCatalogMatch(items, currentRow.itemName, 'Service');
+                                const exactSameTypeMatch = matchedForType && matchedForType.type === 'Service' ? matchedForType : null;
                                 const newItems = [...lineItems];
-                                newItems[index] = { ...newItems[index], itemType: 'Service' };
+                                newItems[index] = {
+                                  ...currentRow,
+                                  itemType: 'Service',
+                                  itemId: exactSameTypeMatch ? exactSameTypeMatch._id : ''
+                                };
                                 setLineItems(newItems);
                               }}
                               className="w-3.5 h-3.5 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 cursor-pointer"
@@ -1589,6 +1685,12 @@ const InvoiceCreatePage = () => {
                               ✓ Catalog {li.itemType}
                             </span>
                           ) : null}
+
+                          {hasCustomPriceOverride && (
+                            <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/70">
+                              Custom invoice rate (Catalog {formatCurrency(chosen.unitPrice)} unchanged)
+                            </span>
+                          )}
                         </div>
 
                         {chosen && (
@@ -1613,6 +1715,32 @@ const InvoiceCreatePage = () => {
                           </div>
                         )}
                       </div>
+
+                      {similarMatch && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-50/90 border border-amber-200 rounded-xl px-3 py-2 text-xs text-amber-900">
+                          <span>
+                            Similar {similarMatch.type.toLowerCase()} in catalog:{' '}
+                            <strong>{similarMatch.name}</strong> ({formatCurrency(similarMatch.unitPrice)})
+                          </span>
+                          <button
+                            type="button"
+                            className="font-bold text-indigo-700 hover:text-indigo-900 underline cursor-pointer text-left"
+                            onClick={() => {
+                              const newItems = [...lineItems];
+                              newItems[index] = {
+                                ...newItems[index],
+                                itemId: similarMatch._id,
+                                itemName: similarMatch.name,
+                                itemType: similarMatch.type || newItems[index].itemType,
+                                unitPriceOverride: newItems[index].unitPriceOverride || String(similarMatch.unitPrice)
+                              };
+                              setLineItems(newItems);
+                            }}
+                          >
+                            Use existing &amp; keep {li.unitPriceOverride ? formatCurrency(li.unitPriceOverride) : formatCurrency(similarMatch.unitPrice)}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -1621,6 +1749,7 @@ const InvoiceCreatePage = () => {
                   <Button
                     id="add-line-item-btn"
                     variant="secondary"
+                    className="w-full sm:w-auto"
                     onClick={addLineItem}
                     leftIcon={
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1639,9 +1768,9 @@ const InvoiceCreatePage = () => {
           </div>
 
           {/* RIGHT STICKY SIDEBAR: Live GST Determination, Summary & Actions (4 cols) */}
-          <div className="xl:col-span-4 xl:sticky xl:top-24 space-y-5">
+          <div className="xl:col-span-4 min-w-0 xl:sticky xl:top-24 space-y-5">
             {/* Tax Determination & POS Box */}
-            <Card className="p-5">
+            <Card className="p-4 sm:p-5">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
                 <h3 className="text-sm font-bold text-slate-900 tracking-tight">GST Tax Engine</h3>
                 {preview?.taxDecision ? (
@@ -1708,7 +1837,7 @@ const InvoiceCreatePage = () => {
             </Card>
 
             {/* Financial Totals Ledger Card */}
-            <Card className="p-5">
+            <Card className="p-4 sm:p-5">
               <h3 className="text-sm font-bold text-slate-900 tracking-tight border-b border-slate-100 pb-3 mb-4">
                 Calculations &amp; Totals
               </h3>
@@ -1749,9 +1878,9 @@ const InvoiceCreatePage = () => {
                     </div>
                   )}
 
-                  <div className="pt-3 mt-2 border-t-2 border-slate-900 flex justify-between items-baseline">
+                  <div className="pt-3 mt-2 border-t-2 border-slate-900 flex flex-wrap justify-between items-baseline gap-2">
                     <span className="text-xs font-extrabold uppercase tracking-wider text-slate-900">Grand Total</span>
-                    <span className="text-2xl font-extrabold font-mono text-indigo-700 tabular-nums">
+                    <span className="text-xl sm:text-2xl font-extrabold font-mono text-indigo-700 tabular-nums">
                       {formatCurrency(preview.summary.grandTotal)}
                     </span>
                   </div>
@@ -1760,10 +1889,10 @@ const InvoiceCreatePage = () => {
                   {(() => {
                     const isUnpaid = paymentMethod === 'Unpaid';
                     const isOver = grandTotalNum > 0 && amtNum > (grandTotalNum + 0.009);
-                    const isSettled = isFinalSettlement && !isOver && grandTotalNum > 0;
+                    const isSettled = effectiveFinalSettlement && !isOver && grandTotalNum > 0;
                     const isFull = !isSettled && grandTotalNum > 0 && Math.abs(amtNum - grandTotalNum) < 0.01;
-                    const isPartial = !isFinalSettlement && grandTotalNum > 0 && amtNum > 0 && amtNum < (grandTotalNum - 0.009);
-                    const balanceDue = isFinalSettlement ? 0 : Math.max(0, grandTotalNum - amtNum);
+                    const isPartial = !effectiveFinalSettlement && grandTotalNum > 0 && amtNum > 0 && amtNum < (grandTotalNum - 0.009);
+                    const balanceDue = effectiveFinalSettlement ? 0 : Math.max(0, grandTotalNum - amtNum);
 
                     return (
                       <div className="pt-3 border-t border-slate-100">
