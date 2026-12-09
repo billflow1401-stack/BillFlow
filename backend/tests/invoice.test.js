@@ -350,6 +350,53 @@ test('Phase 9 — Invoice Engine (Integration & Unit)', async (t) => {
     const invNumbers = pFinals.map(r => r.data.invoice.invoiceNumber).sort();
     assert.deepStrictEqual(invNumbers, ['INVA-0002', 'INVA-0003', 'INVA-0004'], 'Concurrent finalization generates safe unique sequential numbers');
 
+    // Cancel Invoice workflow (preserves numbering while voiding unpaid balance & excluding from revenue)
+    const targetToCancel = pFinals.find(r => r.data.invoice.invoiceNumber === 'INVA-0004').data.invoice;
+    const cancelRes = await fetch(`${BASE}/invoices/${targetToCancel._id}/cancel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userA.token}` },
+      body: JSON.stringify({ reason: 'Duplicate bill' })
+    });
+    assert.strictEqual(cancelRes.status, 200, 'Cancelling unpaid invoice succeeds');
+    const cancelledData = await cancelRes.json();
+    assert.strictEqual(cancelledData.data.invoice.status, 'Cancelled');
+    assert.strictEqual(cancelledData.data.invoice.paymentStatus.balanceDue, '0.00');
+    assert.strictEqual(cancelledData.data.invoice.cancellationReason, 'Duplicate bill');
+
+    // Idempotent second cancel succeeds cleanly
+    const reCancelRes = await fetch(`${BASE}/invoices/${targetToCancel._id}/cancel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userA.token}` },
+      body: JSON.stringify({ reason: 'Duplicate bill' })
+    });
+    assert.strictEqual(reCancelRes.status, 200, 'Re-cancelling already cancelled invoice is idempotent');
+
+    // Dashboard excludes Cancelled invoice from invoiceCount (3 remaining: 0001, 0002, 0003)
+    const dashAfterCancelRes = await fetch(`${BASE}/dashboard/summary`, {
+      headers: { Authorization: `Bearer ${userA.token}` }
+    });
+    assert.strictEqual(dashAfterCancelRes.status, 200);
+    const dashAfterCancel = await dashAfterCancelRes.json();
+    assert.strictEqual(dashAfterCancel.data.lifetimeStats.invoiceCount, 3, 'Cancelled invoice excluded from active invoiceCount');
+
+    // Draft invoice cannot be cancelled
+    const draftCancelAttemptRes = await fetch(`${BASE}/invoices`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userA.token}` },
+      body: JSON.stringify({
+        customerId: custIntraId,
+        date: new Date().toISOString(),
+        items: [{ itemId: itemExemptId, quantity: 1 }]
+      })
+    });
+    const unfinalizedDraftId = (await draftCancelAttemptRes.json()).data.invoice._id;
+    const cancelDraftRes = await fetch(`${BASE}/invoices/${unfinalizedDraftId}/cancel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userA.token}` },
+      body: JSON.stringify({})
+    });
+    assert.strictEqual(cancelDraftRes.status, 400, 'Draft invoice cannot be cancelled');
+
     // Cleanup
     const Invoice = require('../src/models/Invoice');
     const Counter = require('../src/models/Counter');

@@ -25,6 +25,10 @@ const InvoiceViewPage = () => {
   const [copiedVerify, setCopiedVerify] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState('executive_minimal');
   const [selectedAccent, setSelectedAccent] = useState('indigo');
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState('');
   const templateInitializedRef = useRef(false);
 
   const fetchInvoice = async () => {
@@ -150,6 +154,25 @@ const InvoiceViewPage = () => {
     Number(invoice.paymentStatus?.paidAmount) > 0 ||
     Number(invoice.paymentStatus?.settlementDiscount) > 0 ||
     ['Paid', 'Partially Paid'].includes(invoice.status);
+
+  const canCancelInvoice = ['Unpaid', 'Overdue'].includes(invoice.status) &&
+    Number(invoice.paymentStatus?.paidAmount || 0) === 0;
+
+  const handleConfirmCancel = async (e) => {
+    e.preventDefault();
+    setCancelling(true);
+    setCancelError('');
+    try {
+      await api.post(`/invoices/${id}/cancel`, cancelReason.trim() ? { reason: cancelReason.trim() } : {});
+      setShowCancelModal(false);
+      setCancelReason('');
+      await fetchInvoice();
+    } catch (err) {
+      setCancelError(err.response?.data?.message || err.message || 'Failed to cancel invoice');
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   const handleDownloadPdf = async (type = 'clean') => {
     try {
@@ -411,6 +434,26 @@ const InvoiceViewPage = () => {
               {downloadingType === 'clean' ? 'Generating...' : 'Download PDF'}
             </Button>
 
+            {canCancelInvoice && (
+              <Button
+                id="cancel-invoice-btn"
+                variant="secondary"
+                size="sm"
+                className="text-rose-600 border-rose-200 hover:bg-rose-50 hover:border-rose-300"
+                onClick={() => {
+                  setCancelError('');
+                  setShowCancelModal(true);
+                }}
+                leftIcon={
+                  <svg className="w-4 h-4 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                  </svg>
+                }
+              >
+                Cancel Invoice
+              </Button>
+            )}
+
             {hasPaymentsRecorded && (
               <Button
                 id="download-receipt-btn"
@@ -538,6 +581,71 @@ const InvoiceViewPage = () => {
           </div>
         </div>
       </div>
+
+      {/* Cancel Invoice Confirmation Modal */}
+      {showCancelModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs print:hidden" role="dialog" aria-modal="true" aria-labelledby="cancel-modal-title">
+          <form onSubmit={handleConfirmCancel} className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6">
+            <div className="flex items-start gap-3 mb-4">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <div>
+                <h3 id="cancel-modal-title" className="text-base font-bold text-slate-900">
+                  Cancel {invoice.invoiceNumber}?
+                </h3>
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                  This marks the invoice as <strong>Cancelled</strong>, removes it from revenue &amp; overdue balances, and keeps all later bill numbers completely unchanged.
+                </p>
+              </div>
+            </div>
+
+            {cancelError && (
+              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                {cancelError}
+              </div>
+            )}
+
+            <div className="mb-5">
+              <label htmlFor="cancel-reason-input" className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                Reason (Optional)
+              </label>
+              <input
+                id="cancel-reason-input"
+                type="text"
+                maxLength={500}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="e.g. Duplicate of INV-0051 / Client revision"
+                className="block w-full h-10 border border-slate-200 rounded-xl px-3.5 text-sm focus:outline-none focus:ring-4 focus:ring-rose-500/15 focus:border-rose-500"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2.5">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={cancelling}
+                onClick={() => setShowCancelModal(false)}
+              >
+                Keep Invoice
+              </Button>
+              <Button
+                id="confirm-cancel-invoice-btn"
+                type="submit"
+                variant="danger"
+                size="sm"
+                loading={cancelling}
+              >
+                {cancelling ? 'Cancelling...' : 'Confirm Cancel'}
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

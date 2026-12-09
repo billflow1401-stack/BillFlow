@@ -164,6 +164,20 @@ const PaymentSection = ({ invoice, onPaymentSuccess }) => {
         )}
       </div>
 
+      {invoice.status === 'Cancelled' && (
+        <div className="mb-4 bg-rose-50 border border-rose-200/90 text-rose-900 text-xs p-3.5 rounded-xl flex items-start gap-2.5">
+          <svg className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+          </svg>
+          <div>
+            <span className="font-bold block">Invoice Cancelled — No Payment Due</span>
+            {invoice.cancellationReason && (
+              <span className="text-rose-700 mt-0.5 block">Reason: {invoice.cancellationReason}</span>
+            )}
+          </div>
+        </div>
+      )}
+
       {error && (
         <div className="mb-4 bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold p-3.5 rounded-xl flex items-center gap-2">
           <svg className="w-4 h-4 text-rose-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">

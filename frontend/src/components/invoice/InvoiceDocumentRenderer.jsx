@@ -151,6 +151,23 @@ const InvoiceDocumentRenderer = ({
 
   return (
     <div className={wrapperClass}>
+      {invoice.status === 'Cancelled' && (
+        <div className="mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-rose-900">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-extrabold uppercase tracking-wider">
+              Cancelled
+            </span>
+            <span className="text-xs font-bold">
+              Void Invoice Record — Balance Due: ₹0.00
+            </span>
+          </div>
+          {invoice.cancellationReason && (
+            <span className="text-xs text-rose-700 font-medium">
+              Reason: {invoice.cancellationReason}
+            </span>
+          )}
+        </div>
+      )}
       <InvoiceHeader
         businessSnapshot={businessSnapshot}
         invoice={invoice}

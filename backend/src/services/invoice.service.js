@@ -859,10 +859,93 @@ const finalizeInvoice = async (businessId, invoiceId) => {
   }
 };
 
+/**
+ * Cancels a finalized unpaid invoice without deleting it or shifting invoice numbers.
+ * Sets status to 'Cancelled', clears remaining balanceDue to '0.00', restores Product stock,
+ * and records an immutable cancellation entry in auditTrail.
+ */
+const cancelInvoice = async (businessId, invoiceId, { reason, performedBy } = {}) => {
+  const Payment = require('../models/Payment');
+  const inventoryService = require('./inventory.service');
+
+  const existing = await Invoice.findOne({ _id: invoiceId, businessId });
+  if (!existing) throw new AppError('Invoice not found', 404);
+
+  // Idempotency: return cleanly if already cancelled
+  if (existing.status === 'Cancelled') {
+    return existing;
+  }
+
+  if (existing.status === 'Draft') {
+    throw new AppError('Draft invoices do not need cancellation — edit or discard the draft instead.', 400);
+  }
+
+  const paidNum = Number(existing.paymentStatus?.paidAmount || 0);
+  if (paidNum > 0 || existing.status === 'Paid' || existing.status === 'Partially Paid') {
+    throw new AppError('Cannot cancel an invoice that already has recorded payments.', 400);
+  }
+
+  const session = await mongoose.startSession();
+  try {
+    let cancelledInvoice;
+    await session.withTransaction(async () => {
+      const paymentCount = await Payment.countDocuments({
+        businessId,
+        invoiceId,
+        amount: { $gt: Money.toDecimal128('0.00') }
+      }).session(session);
+      if (paymentCount > 0) {
+        throw new AppError('Cannot cancel an invoice that already has recorded payments.', 400);
+      }
+
+      const now = new Date();
+      const cleanReason = (reason && reason.trim()) || 'Cancelled by business';
+      const actor = (performedBy && performedBy.trim()) || existing.businessSnapshot?.signature?.signerName || existing.businessSnapshot?.ownerName || 'Authorized Signatory';
+
+      const updated = await Invoice.findOneAndUpdate(
+        { _id: invoiceId, businessId, status: { $in: ['Unpaid', 'Overdue'] } },
+        {
+          $set: {
+            status: 'Cancelled',
+            cancellationReason: cleanReason,
+            cancelledAt: now,
+            'paymentStatus.balanceDue': Money.toDecimal128('0.00')
+          },
+          $push: {
+            auditTrail: {
+              action: 'INVOICE_CANCELLED',
+              description: `Invoice ${existing.invoiceNumber} cancelled (${cleanReason})`,
+              performedBy: actor,
+              timestamp: now
+            }
+          }
+        },
+        { returnDocument: 'after', session }
+      );
+
+      if (!updated) {
+        cancelledInvoice = await Invoice.findOne({ _id: invoiceId, businessId }).session(session);
+        if (cancelledInvoice && cancelledInvoice.status === 'Cancelled') {
+          return;
+        }
+        throw new AppError('Unable to cancel invoice in its current state.', 400);
+      }
+
+      await inventoryService.restoreStockForCancelledInvoice(businessId, updated, session);
+      cancelledInvoice = updated;
+    });
+
+    return cancelledInvoice;
+  } finally {
+    session.endSession();
+  }
+};
+
 module.exports = {
   getInvoices,
   calculateInvoice,
   createDraftInvoice,
   updateDraftInvoice,
-  finalizeInvoice
+  finalizeInvoice,
+  cancelInvoice
 };

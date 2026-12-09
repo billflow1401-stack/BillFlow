@@ -9,7 +9,7 @@ const getBaseMatch = (businessId, startDate, endDate) => {
   return {
     businessId: new mongoose.Types.ObjectId(businessId),
     date: { $gte: startBound, $lt: endBound },
-    status: { $ne: 'Draft' }
+    status: { $nin: ['Draft', 'Cancelled'] }
   };
 };
 

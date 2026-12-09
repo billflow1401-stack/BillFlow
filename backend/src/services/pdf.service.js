@@ -174,7 +174,7 @@ const generateInvoicePdf = async (invoice, options = {}) => {
   } else if (statusUpper === 'UNPAID') {
     statusColor = '#1E40AF'; // blue-800
     statusBg = '#DBEAFE';    // blue-100
-  } else if (statusUpper === 'OVERDUE') {
+  } else if (statusUpper === 'OVERDUE' || statusUpper === 'CANCELLED') {
     statusColor = '#991B1B'; // red-800
     statusBg = '#FEE2E2';    // red-100
   }
@@ -300,17 +300,23 @@ const generateInvoicePdf = async (invoice, options = {}) => {
             width: 200,
             stack: [
               {
-                text: invoice.status === 'Draft' ? 'DRAFT INVOICE' : (isReceipt ? 'PAYMENT RECEIPT' : (isB2B ? 'TAX INVOICE' : 'INVOICE')),
+                text: invoice.status === 'Cancelled'
+                  ? 'CANCELLED INVOICE'
+                  : invoice.status === 'Draft'
+                    ? 'DRAFT INVOICE'
+                    : (isReceipt ? 'PAYMENT RECEIPT' : (isB2B ? 'TAX INVOICE' : 'INVOICE')),
                 fontSize: 20,
                 bold: true,
-                color: '#111827',
+                color: invoice.status === 'Cancelled' ? '#991B1B' : '#111827',
                 alignment: 'right'
               },
               {
-                text: isReceipt ? 'PAYMENT & SETTLEMENT RECEIPT' : (isB2B ? 'GST TAX INVOICE (B2B)' : 'ORIGINAL FOR RECIPIENT'),
+                text: invoice.status === 'Cancelled'
+                  ? 'VOID • CANCELLED RECORD'
+                  : (isReceipt ? 'PAYMENT & SETTLEMENT RECEIPT' : (isB2B ? 'GST TAX INVOICE (B2B)' : 'ORIGINAL FOR RECIPIENT')),
                 fontSize: 7.5,
                 bold: true,
-                color: '#9CA3AF',
+                color: invoice.status === 'Cancelled' ? '#DC2626' : '#9CA3AF',
                 characterSpacing: 0.8,
                 alignment: 'right',
                 margin: [0, 1, 0, 6]
@@ -340,7 +346,7 @@ const generateInvoicePdf = async (invoice, options = {}) => {
                         alignment: 'right'
                       }
                     ],
-                    ...(isReceipt ? [
+                    ...(isReceipt || invoice.status === 'Cancelled' ? [
                       [
                         { text: 'Status:', fontSize: 7.5, color: '#6B7280', bold: true },
                         {
@@ -848,6 +854,36 @@ const generateInvoicePdf = async (invoice, options = {}) => {
           {
             width: 310,
             stack: [
+              invoice.status === 'Cancelled' ? {
+                margin: [0, 0, 0, 6],
+                table: {
+                  widths: ['*'],
+                  body: [[{
+                    stack: [
+                      { text: 'CANCELLED / VOID INVOICE', fontSize: 7.5, bold: true, color: '#991B1B' },
+                      {
+                        text: invoice.cancellationReason
+                          ? `Reason: ${invoice.cancellationReason}`
+                          : 'This invoice has been cancelled and carries zero balance due.',
+                        fontSize: 7.5,
+                        color: '#7F1D1D',
+                        margin: [0, 1, 0, 0]
+                      }
+                    ]
+                  }]]
+                },
+                layout: {
+                  fillColor: () => '#FEF2F2',
+                  hLineWidth: () => 0.75,
+                  vLineWidth: () => 0.75,
+                  hLineColor: () => '#FCA5A5',
+                  vLineColor: () => '#FCA5A5',
+                  paddingTop: () => 4,
+                  paddingBottom: () => 4,
+                  paddingLeft: () => 6,
+                  paddingRight: () => 6
+                }
+              } : null,
               invoice.notes ? {
                 stack: [
                   { text: 'NOTES', style: 'boxHeading' },

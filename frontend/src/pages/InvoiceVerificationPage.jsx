@@ -397,6 +397,23 @@ const InvoiceVerificationPage = () => {
               </div>
             )}
 
+            {/* Cancelled Invoice Notice */}
+            {result.status === 'Cancelled' && (
+              <div className="bg-rose-950/75 border border-rose-500/50 rounded-2xl p-4 flex items-start gap-3 text-rose-200 text-sm shadow-sm">
+                <svg className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                </svg>
+                <div>
+                  <strong className="block text-rose-100">This Invoice Has Been Cancelled (Void)</strong>
+                  <span className="text-xs text-rose-300 block mt-0.5">
+                    {result.cancellationReason
+                      ? `Reason: ${result.cancellationReason}`
+                      : 'No payment is due on this invoice.'}
+                  </span>
+                </div>
+              </div>
+            )}
+
             {/* Certificate Header Banner */}
             <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/90 border border-emerald-500/35 rounded-2xl p-4 sm:p-8 shadow-2xl">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-6 mb-6">
@@ -425,7 +442,7 @@ const InvoiceVerificationPage = () => {
                     ₹{parseFloat(result.summary?.grandTotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 mt-1 font-medium">
-                    Status: <span className="text-white font-bold">{result.status}</span>
+                    Status: <span className={`font-bold ${result.status === 'Cancelled' ? 'text-rose-400' : 'text-white'}`}>{result.status}</span>
                   </span>
                 </div>
               </div>

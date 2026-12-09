@@ -3,7 +3,7 @@ const { protect } = require('../../middleware/auth');
 const invoiceController = require('../../controllers/invoice.controller');
 const validateRequest = require('../../middleware/validateRequest');
 const validateObjectId = require('../../middleware/validateObjectId');
-const { createDraftInvoiceSchema, updateDraftInvoiceSchema, calculateInvoiceSchema, invoiceQuerySchema } = require('../../validators/invoice.validator');
+const { createDraftInvoiceSchema, updateDraftInvoiceSchema, calculateInvoiceSchema, invoiceQuerySchema, cancelInvoiceSchema } = require('../../validators/invoice.validator');
 
 const router = express.Router();
 
@@ -17,6 +17,7 @@ router.use(protect);
 router.post('/calculate', validateRequest(calculateInvoiceSchema), invoiceController.calculatePreview);
 router.get('/:id/pdf', validateObjectId('id'), invoiceController.downloadPdf);
 router.post('/:id/finalize', validateObjectId('id'), invoiceController.finalize);
+router.post('/:id/cancel', validateObjectId('id'), validateRequest(cancelInvoiceSchema), invoiceController.cancel);
 
 router.route('/')
   .get(validateRequest(invoiceQuerySchema, 'query'), invoiceController.getInvoices)

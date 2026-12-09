@@ -228,6 +228,44 @@ const deductStockForInvoice = async (businessId, invoice, session) => {
 };
 
 /**
+ * Restores stock for a cancelled invoice inside the cancellation transaction.
+ * Mirrors Product quantities deducted upon finalization and logs Manual IN movements
+ * (avoiding duplicate-index collisions with the original Invoice OUT entries).
+ */
+const restoreStockForCancelledInvoice = async (businessId, invoice, session) => {
+  for (const lineItem of invoice.items || []) {
+    if (lineItem.type !== 'Product' || !lineItem.itemId) continue;
+
+    const quantity = roundQty(lineItem.quantity);
+    if (quantity <= 0) continue;
+
+    const existingItem = await Item.findOne({ _id: lineItem.itemId, businessId, type: 'Product' }).session(session);
+    if (!existingItem) continue;
+
+    const balanceBefore = roundQty(existingItem.currentStock ?? 0);
+    const balanceAfter = roundQty(balanceBefore + quantity);
+
+    await Item.updateOne(
+      { _id: existingItem._id, businessId },
+      { $set: { currentStock: balanceAfter } },
+      { session }
+    );
+
+    await StockMovement.create([{
+      businessId,
+      itemId: existingItem._id,
+      movementType: 'IN',
+      quantity,
+      balanceBefore,
+      balanceAfter,
+      referenceType: 'Manual',
+      referenceId: invoice._id,
+      note: `Cancelled Invoice ${invoice.invoiceNumber} — stock restored`
+    }], { session });
+  }
+};
+
+/**
  * Get movement history for a product.
  */
 const getMovements = async (businessId, itemId) => {
@@ -247,5 +285,6 @@ module.exports = {
   stockIn,
   stockAdjust,
   deductStockForInvoice,
+  restoreStockForCancelledInvoice,
   getMovements
 };

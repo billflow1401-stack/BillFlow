@@ -16,6 +16,7 @@ const STATUS_TABS = [
   { id: 'Unpaid', label: 'Unpaid' },
   { id: 'Draft', label: 'Drafts' },
   { id: 'Overdue', label: 'Overdue' },
+  { id: 'Cancelled', label: 'Cancelled' },
 ];
 
 const InvoiceHistoryPage = () => {
@@ -370,7 +371,7 @@ const InvoiceHistoryPage = () => {
                   <Td className="text-right text-xs font-mono text-slate-600 tabular-nums">
                     {formatCurrency(invoice.summary?.taxTotal)}
                   </Td>
-                  <Td className="text-right font-mono font-extrabold text-slate-900 text-sm tabular-nums">
+                  <Td className={`text-right font-mono font-extrabold text-sm tabular-nums ${invoice.status === 'Cancelled' ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
                     {formatCurrency(invoice.summary?.grandTotal)}
                   </Td>
                   <Td className="text-right">

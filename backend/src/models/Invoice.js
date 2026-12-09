@@ -53,7 +53,7 @@ const invoiceSchema = new mongoose.Schema({
   dueDate: { type: Date },
   status: {
     type: String,
-    enum: ['Draft', 'Unpaid', 'Partially Paid', 'Paid', 'Overdue'],
+    enum: ['Draft', 'Unpaid', 'Partially Paid', 'Paid', 'Overdue', 'Cancelled'],
     default: 'Draft'
   },
   billingMode: {
@@ -162,6 +162,8 @@ const invoiceSchema = new mongoose.Schema({
     timestamp: { type: Date, default: Date.now },
     documentHash: { type: String }
   }],
+  cancellationReason: { type: String, trim: true },
+  cancelledAt: { type: Date },
   showPhoneOnInvoice: { type: Boolean, default: false },
   notes: { type: String },
   terms: { type: String }

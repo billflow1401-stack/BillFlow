@@ -117,7 +117,7 @@ const getDashboardSummary = async (businessId) => {
       {
         $match: {
           businessId: businessObjectId,
-          status: { $ne: 'Draft' },
+          status: { $nin: ['Draft', 'Cancelled'] },
           date: { $gte: startBound, $lt: endBound }
         }
       },
@@ -150,7 +150,7 @@ const getDashboardSummary = async (businessId) => {
       {
         $match: {
           businessId: businessObjectId,
-          status: { $ne: 'Draft' }
+          status: { $nin: ['Draft', 'Cancelled'] }
         }
       },
       {
@@ -181,7 +181,7 @@ const getDashboardSummary = async (businessId) => {
       {
         $match: {
           businessId: businessObjectId,
-          status: { $ne: 'Draft' },
+          status: { $nin: ['Draft', 'Cancelled'] },
           date: { $gte: trendStartBound, $lt: endBound }
         }
       },
@@ -212,7 +212,7 @@ const getDashboardSummary = async (businessId) => {
       {
         $match: {
           businessId: businessObjectId,
-          status: { $ne: 'Draft' },
+          status: { $nin: ['Draft', 'Cancelled'] },
           date: { $gte: startBound, $lt: endBound }
         }
       },

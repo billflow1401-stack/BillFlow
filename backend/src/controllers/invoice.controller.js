@@ -234,6 +234,31 @@ const finalize = async (req, res, next) => {
 };
 
 /**
+ * Cancel a finalized unpaid invoice without changing sequence numbering
+ */
+const cancel = async (req, res, next) => {
+  try {
+    const businessId = req.user.businessId;
+    const invoiceId = req.params.id;
+    const reason = req.body?.reason;
+
+    const invoice = await invoiceService.cancelInvoice(businessId, invoiceId, {
+      reason,
+      performedBy: req.user?.name
+    });
+
+    res.status(200).json({
+      status: 'success',
+      data: {
+        invoice
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * Generate and download PDF for a specific invoice
  */
 const downloadPdf = async (req, res, next) => {
@@ -368,6 +393,8 @@ const publicVerify = async (req, res, next) => {
         invoiceNumber: invoice.invoiceNumber,
         date: invoice.date,
         status: invoice.status,
+        cancellationReason: invoice.cancellationReason || '',
+        cancelledAt: invoice.cancelledAt || null,
         billingMode: invoice.billingMode,
         business: {
           name: invoice.businessSnapshot?.name,
@@ -533,6 +560,7 @@ module.exports = {
   getInvoices,
   getInvoiceById,
   finalize,
+  cancel,
   downloadPdf,
   publicVerify,
   publicDownloadPdf

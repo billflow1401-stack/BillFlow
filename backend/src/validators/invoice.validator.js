@@ -121,7 +121,7 @@ const invoiceQuerySchema = z.object({
   page: z.coerce.number().int().min(1, 'Page must be 1 or greater').default(1),
   limit: z.coerce.number().int().min(1, 'Limit must be 1 or greater').max(100, 'Limit cannot exceed 100').default(20),
   search: z.string().max(50).optional(),
-  status: z.enum(['Draft', 'Unpaid', 'Partially Paid', 'Paid', 'Overdue']).optional(),
+  status: z.enum(['Draft', 'Unpaid', 'Partially Paid', 'Paid', 'Overdue', 'Cancelled']).optional(),
   billingMode: z.enum(['General', 'GST-Registered']).optional(),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid startDate format, must be YYYY-MM-DD').optional(),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid endDate format, must be YYYY-MM-DD').optional(),
@@ -130,9 +130,15 @@ const invoiceQuerySchema = z.object({
   order: z.enum(['asc', 'desc']).optional()
 }).strict();
 
+// Schema for cancelling a finalized invoice without deleting/renumbering it
+const cancelInvoiceSchema = z.object({
+  reason: z.string().trim().max(500).optional()
+}).strict();
+
 module.exports = {
   createDraftInvoiceSchema,
   updateDraftInvoiceSchema,
   calculateInvoiceSchema,
-  invoiceQuerySchema
+  invoiceQuerySchema,
+  cancelInvoiceSchema
 };
