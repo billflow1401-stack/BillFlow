@@ -16,10 +16,12 @@ export const AuthProvider = ({ children }) => {
   const [business, setBusiness] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Restore session on mount
+  // Restore session on mount (per-tab/browser session only via sessionStorage)
   useEffect(() => {
     const restoreSession = async () => {
-      const token = localStorage.getItem('token');
+      // Clear any legacy persistent token from localStorage so closing a tab/app logs out
+      localStorage.removeItem('token');
+      const token = sessionStorage.getItem('token');
       if (!token) {
         setLoading(false);
         return;
@@ -29,7 +31,7 @@ export const AuthProvider = ({ children }) => {
         setUser(res.data.data.user);
         setBusiness(res.data.data.business);
       } catch {
-        localStorage.removeItem('token');
+        sessionStorage.removeItem('token');
       } finally {
         setLoading(false);
       }
@@ -40,7 +42,8 @@ export const AuthProvider = ({ children }) => {
   const register = async (formData) => {
     const res = await api.post('/auth/register', formData);
     const { token, user: userData, business: bizData } = res.data.data;
-    localStorage.setItem('token', token);
+    localStorage.removeItem('token');
+    sessionStorage.setItem('token', token);
     setUser(userData);
     setBusiness(bizData);
     return res.data;
@@ -49,7 +52,8 @@ export const AuthProvider = ({ children }) => {
   const login = async (formData) => {
     const res = await api.post('/auth/login', formData);
     const { token, user: userData, business: bizData } = res.data.data;
-    localStorage.setItem('token', token);
+    localStorage.removeItem('token');
+    sessionStorage.setItem('token', token);
     setUser(userData);
     setBusiness(bizData);
     return res.data;
@@ -62,6 +66,7 @@ export const AuthProvider = ({ children }) => {
       // Logout is best-effort
     }
     localStorage.removeItem('token');
+    sessionStorage.removeItem('token');
     setUser(null);
     setBusiness(null);
   };

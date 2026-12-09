@@ -42,9 +42,9 @@ const api = axios.create({
   }
 });
 
-// Attach token to every request if available
+// Attach token to every request if available (per-tab sessionStorage)
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+  const token = sessionStorage.getItem('token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -57,6 +57,7 @@ api.interceptors.response.use(
   (error) => {
     if (error.response && error.response.status === 401) {
       localStorage.removeItem('token');
+      sessionStorage.removeItem('token');
       // Redirect to login if not already there
       if (window.location.pathname !== '/login') {
         window.location.href = '/login';
