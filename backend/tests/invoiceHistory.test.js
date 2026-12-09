@@ -211,6 +211,54 @@ test('Phase 12 — Invoice History Integration', async (t) => {
       assert.strictEqual(targetInvoice.businessSnapshot, undefined);
     });
 
+    await t.test('Search by bill number (#1, INV-1, 0001) and cheque/reference number', async () => {
+      // Record a Cheque payment with a specific cheque number against invoiceId
+      const payRes = await fetch(`${BASE}/invoices/${invoiceId}/payments`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${userA.token}`,
+          'X-Idempotency-Key': `hist-cheque-${uid}`
+        },
+        body: JSON.stringify({
+          amount: '50000.00',
+          method: 'Cheque',
+          referenceNumber: '659539',
+          paymentDate: new Date().toISOString()
+        })
+      });
+      assert.strictEqual(payRes.status, 201);
+
+      // Search by "#1", "INV-1", and "1" -> all match INV-0001
+      for (const query of ['#1', 'INV-1', '1']) {
+        const res = await fetch(`${BASE}/invoices?search=${encodeURIComponent(query)}`, {
+          headers: { Authorization: `Bearer ${userA.token}` }
+        });
+        assert.strictEqual(res.status, 200);
+        const body = await res.json();
+        assert.ok(body.data.invoices.some(inv => inv._id === invoiceId), `Search "${query}" should match finalized bill #1`);
+      }
+
+      // Search by exact and partial cheque number -> matches invoiceId
+      for (const chqQuery of ['659539', '6595']) {
+        const res = await fetch(`${BASE}/invoices?search=${encodeURIComponent(chqQuery)}`, {
+          headers: { Authorization: `Bearer ${userA.token}` }
+        });
+        assert.strictEqual(res.status, 200);
+        const body = await res.json();
+        assert.strictEqual(body.data.invoices.length, 1);
+        assert.strictEqual(body.data.invoices[0]._id, invoiceId);
+      }
+
+      // User B must not see User A's invoice when searching same cheque number
+      const resB = await fetch(`${BASE}/invoices?search=659539`, {
+        headers: { Authorization: `Bearer ${userB.token}` }
+      });
+      assert.strictEqual(resB.status, 200);
+      const bodyB = await resB.json();
+      assert.strictEqual(bodyB.data.invoices.length, 0);
+    });
+
   } finally {
     server.close();
     await mongoose.connection.close();

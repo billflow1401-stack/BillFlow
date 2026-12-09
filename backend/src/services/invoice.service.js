@@ -59,16 +59,41 @@ const getInvoices = async (businessId, query = {}) => {
   }
 
   if (search) {
-    const escapedSearch = search.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
-    const orConditions = [
-      { invoiceNumber: { $regex: escapedSearch, $options: 'i' } },
-      { 'customerSnapshot.name': { $regex: escapedSearch, $options: 'i' } }
-    ];
-    if (filter.$or) {
-      filter.$and = [{ $or: filter.$or }, { $or: orConditions }];
-      delete filter.$or;
-    } else {
-      filter.$or = orConditions;
+    const trimmedSearch = search.trim();
+    if (trimmedSearch) {
+      const Payment = require('../models/Payment');
+      const escapedSearch = trimmedSearch.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+      const orConditions = [
+        { invoiceNumber: { $regex: escapedSearch, $options: 'i' } },
+        { 'customerSnapshot.name': { $regex: escapedSearch, $options: 'i' } },
+        { notes: { $regex: escapedSearch, $options: 'i' } }
+      ];
+
+      // Support natural bill-number searches like "51", "#51", "INV-51", "bill 51", "0051"
+      const billNumMatch = trimmedSearch.match(/^(?:#|(?:inv|bill)[-_\s#]*)?0*(\d+)$/i);
+      if (billNumMatch) {
+        const digits = billNumMatch[1];
+        orConditions.push({
+          invoiceNumber: { $regex: `(?:^|\\D)0*${digits}$`, $options: 'i' }
+        });
+      }
+
+      // Search by Cheque / UPI / Bank reference number from Payment records
+      const matchedPaymentInvoiceIds = await Payment.find({
+        businessId: filter.businessId,
+        referenceNumber: { $regex: escapedSearch, $options: 'i' }
+      }).distinct('invoiceId');
+
+      if (matchedPaymentInvoiceIds.length > 0) {
+        orConditions.push({ _id: { $in: matchedPaymentInvoiceIds } });
+      }
+
+      if (filter.$or) {
+        filter.$and = [{ $or: filter.$or }, { $or: orConditions }];
+        delete filter.$or;
+      } else {
+        filter.$or = orConditions;
+      }
     }
   }
 

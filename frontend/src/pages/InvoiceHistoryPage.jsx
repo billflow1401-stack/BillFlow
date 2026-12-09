@@ -220,7 +220,7 @@ const InvoiceHistoryPage = () => {
             <Input
               type="text"
               label="Search Invoices"
-              placeholder="Search Invoice #, Customer..."
+              placeholder="Search Bill #, Customer, Cheque #..."
               value={searchInput}
               onChange={e => setSearchInput(e.target.value)}
               prefix={
