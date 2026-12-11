@@ -126,3 +126,118 @@
     page-break-inside: avoid !important;
   }
 }
+
+/* Force desktop A4 layout inside off-screen PDF export container even on narrow mobile viewports */
+.bf-pdf-desktop .overflow-x-auto {
+  overflow-x: visible !important;
+}
+.bf-pdf-desktop .sm\:flex-row,
+.bf-pdf-desktop .md\:flex-row {
+  flex-direction: row !important;
+}
+.bf-pdf-desktop .sm\:grid-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+.bf-pdf-desktop .sm\:grid-cols-12 {
+  grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+}
+.bf-pdf-desktop .md\:grid-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.bf-pdf-desktop .sm\:col-span-7,
+.bf-pdf-desktop .md\:col-span-7 {
+  grid-column: span 7 / span 7 !important;
+}
+.bf-pdf-desktop .sm\:col-span-5,
+.bf-pdf-desktop .md\:col-span-5 {
+  grid-column: span 5 / span 5 !important;
+}
+.bf-pdf-desktop .sm\:items-center {
+  align-items: center !important;
+}
+.bf-pdf-desktop .sm\:items-end {
+  align-items: flex-end !important;
+}
+.bf-pdf-desktop .sm\:justify-end {
+  justify-content: flex-end !important;
+}
+.bf-pdf-desktop .sm\:text-right {
+  text-align: right !important;
+}
+.bf-pdf-desktop .sm\:inline-block {
+  display: inline-block !important;
+}
+.bf-pdf-desktop .sm\:flex-1 {
+  flex: 1 1 0% !important;
+}
+.bf-pdf-desktop .sm\:w-auto {
+  width: auto !important;
+}
+.bf-pdf-desktop .sm\:w-48 {
+  width: 12rem !important;
+}
+.bf-pdf-desktop .md\:w-1\/2 {
+  width: 50% !important;
+}
+.bf-pdf-desktop .md\:w-5\/12 {
+  width: 41.666667% !important;
+}
+.bf-pdf-desktop .lg\:w-4\/12 {
+  width: 33.333333% !important;
+}
+.bf-pdf-desktop .sm\:min-w-\[205px\] {
+  min-width: 205px !important;
+}
+.bf-pdf-desktop .sm\:min-w-\[220px\] {
+  min-width: 220px !important;
+}
+.bf-pdf-desktop .sm\:w-14 {
+  width: 3.5rem !important;
+}
+.bf-pdf-desktop .sm\:h-14 {
+  height: 3.5rem !important;
+}
+.bf-pdf-desktop .sm\:p-3\.5 {
+  padding: 0.875rem !important;
+}
+.bf-pdf-desktop .sm\:p-4 {
+  padding: 1rem !important;
+}
+.bf-pdf-desktop .sm\:p-5 {
+  padding: 1.25rem !important;
+}
+.bf-pdf-desktop .sm\:px-3\.5 {
+  padding-left: 0.875rem !important;
+  padding-right: 0.875rem !important;
+}
+.bf-pdf-desktop .sm\:pt-4 {
+  padding-top: 1rem !important;
+}
+.bf-pdf-desktop .sm\:pt-6 {
+  padding-top: 1.5rem !important;
+}
+.bf-pdf-desktop .sm\:gap-3\.5 {
+  gap: 0.875rem !important;
+}
+.bf-pdf-desktop .sm\:gap-4 {
+  gap: 1rem !important;
+}
+.bf-pdf-desktop .sm\:gap-6 {
+  gap: 1.5rem !important;
+}
+.bf-pdf-desktop .sm\:text-sm {
+  font-size: 0.875rem !important;
+  line-height: 1.25rem !important;
+}
+.bf-pdf-desktop .sm\:text-lg {
+  font-size: 1.125rem !important;
+  line-height: 1.75rem !important;
+}
+.bf-pdf-desktop .sm\:text-xl {
+  font-size: 1.25rem !important;
+  line-height: 1.75rem !important;
+}
+.bf-pdf-desktop .sm\:text-3xl {
+  font-size: 1.875rem !important;
+  line-height: 2.25rem !important;
+}

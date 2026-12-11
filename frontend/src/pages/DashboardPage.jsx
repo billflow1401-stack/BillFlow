@@ -7,6 +7,7 @@ import { Table, Thead, Tbody, Tr, Th, Td } from '../components/ui/Table';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import Spinner from '../components/ui/Spinner';
+import { useVisualPdfExport } from '../hooks/useVisualPdfExport';
 
 const CHANNEL_COLORS = [
   'bg-indigo-600',
@@ -27,6 +28,7 @@ const formatCompactINR = (val) => {
 
 const DashboardPage = () => {
   const { user, business } = useAuth();
+  const { downloadVisualPdf, pdfExportPortal } = useVisualPdfExport();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -53,46 +55,7 @@ const DashboardPage = () => {
   const handleDownloadPdf = async (invoice) => {
     try {
       setDownloadingId(invoice._id);
-
-      const res = await api.get(`/invoices/${invoice._id}/pdf`, {
-        responseType: 'blob'
-      });
-
-      const rawData = res.data;
-
-      if (rawData.type === 'application/json') {
-        const text = await rawData.text();
-        const errorData = JSON.parse(text);
-        throw new Error(errorData.error || errorData.message || 'Failed to download PDF');
-      }
-
-      let filename = `Invoice-${invoice.invoiceNumber || invoice._id}.pdf`;
-      const disposition = res.headers?.['content-disposition'];
-      if (disposition && disposition.indexOf('filename=') !== -1) {
-        const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
-        const matches = filenameRegex.exec(disposition);
-        if (matches != null && matches[1]) {
-          filename = matches[1].replace(/['"]/g, '');
-        }
-      }
-      if (!filename.toLowerCase().endsWith('.pdf')) {
-        filename += '.pdf';
-      }
-
-      const blob = new Blob([rawData], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-
-      setTimeout(() => {
-        if (a.parentNode) {
-          a.parentNode.removeChild(a);
-        }
-        window.URL.revokeObjectURL(url);
-      }, 1000);
+      await downloadVisualPdf({ invoice, businessProfile: business, type: 'clean' });
     } catch (err) {
       alert(err.message || 'Error downloading PDF');
     } finally {
@@ -1249,6 +1212,7 @@ const DashboardPage = () => {
           </section>
         </>
       )}
+      {pdfExportPortal}
     </div>
   );
 };

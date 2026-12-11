@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { toPng } from 'html-to-image';
-import jsPDF from 'jspdf';
 import api from '../api/axios';
 import InvoiceDocumentRenderer from '../components/invoice/InvoiceDocumentRenderer';
 import { INVOICE_TEMPLATES } from '../components/invoice/invoiceTemplates';
@@ -10,17 +8,18 @@ import PaymentSection from '../components/invoice/PaymentSection';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import Spinner from '../components/ui/Spinner';
+import { useVisualPdfExport, buildResolvedBusinessSnapshot } from '../hooks/useVisualPdfExport';
 
 const InvoiceViewPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const invoiceSheetRef = useRef(null);
+  const { downloadVisualPdf, pdfExportPortal } = useVisualPdfExport();
   const [invoice, setInvoice] = useState(null);
   const [businessProfile, setBusinessProfile] = useState(null);
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [exportMode, setExportMode] = useState(null); // null | 'clean' | 'receipt' | 'receipt-p1' | 'receipt-p2'
   const [downloadingType, setDownloadingType] = useState(null);
   const [copiedVerify, setCopiedVerify] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState('executive_minimal');
@@ -108,48 +107,6 @@ const InvoiceViewPage = () => {
     );
   }
 
-  const downloadPdfFromBackend = async (type = 'clean') => {
-    const response = await api.get(`/invoices/${id}/pdf?type=${type}`, {
-      responseType: 'blob'
-    });
-
-    const rawData = response.data;
-    if (rawData.type === 'application/json') {
-      const text = await rawData.text();
-      const errorData = JSON.parse(text);
-      throw new Error(errorData.error || errorData.message || 'Failed to generate PDF');
-    }
-
-    const prefix = type === 'receipt' ? 'Receipt' : 'Invoice';
-    let filename = `${prefix}-${invoice.invoiceNumber || id}.pdf`;
-    const disposition = response.headers?.['content-disposition'];
-    if (disposition && disposition.indexOf('filename=') !== -1) {
-      const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
-      const matches = filenameRegex.exec(disposition);
-      if (matches != null && matches[1]) {
-        filename = matches[1].replace(/['"]/g, '');
-      }
-    }
-    if (!filename.toLowerCase().endsWith('.pdf')) {
-      filename += '.pdf';
-    }
-
-    const blob = new Blob([rawData], { type: 'application/pdf' });
-    const url = window.URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-
-    setTimeout(() => {
-      if (link.parentNode) {
-        link.parentNode.removeChild(link);
-      }
-      window.URL.revokeObjectURL(url);
-    }, 1000);
-  };
-
   const hasPaymentsRecorded = (payments && payments.length > 0) ||
     Number(invoice.paymentStatus?.paidAmount) > 0 ||
     Number(invoice.paymentStatus?.settlementDiscount) > 0 ||
@@ -177,142 +134,18 @@ const InvoiceViewPage = () => {
   const handleDownloadPdf = async (type = 'clean') => {
     try {
       setDownloadingType(type);
-
-      const isReceipt = type === 'receipt';
-      const isThermal = selectedTemplate === 'compact_thermal';
-      const hasMultiplePayments = payments && payments.length > 1;
-      const hasManyItems = invoice.items && invoice.items.length > 2;
-
-      const isMultiPageReceipt = !isThermal && isReceipt && (
-        hasMultiplePayments ||
-        (payments && payments.length > 0 && hasManyItems) ||
-        (invoice.items && invoice.items.length > 5)
-      );
-
-      if (isThermal) {
-        setExportMode(type);
-        await new Promise((resolve) => setTimeout(resolve, 100));
-
-        const element = invoiceSheetRef.current;
-        if (element) {
-          const imgData = await toPng(element, {
-            quality: 1,
-            pixelRatio: 2.5,
-            backgroundColor: '#ffffff'
-          });
-          const rollWidth = 80;
-          const rollMargin = 3;
-          const contentWidth = rollWidth - (rollMargin * 2);
-          const tempPdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-          const imgProps = tempPdf.getImageProperties(imgData);
-          const rollHeight = (imgProps.height * contentWidth) / imgProps.width;
-
-          const thermalPdf = new jsPDF({
-            orientation: 'portrait',
-            unit: 'mm',
-            format: [rollWidth, Math.max(110, rollHeight + (rollMargin * 2))]
-          });
-          thermalPdf.addImage(imgData, 'PNG', rollMargin, rollMargin, contentWidth, rollHeight, undefined, 'FAST');
-          const prefix = isReceipt ? 'Receipt-80mm' : 'Invoice-80mm';
-          thermalPdf.save(`${prefix}-${invoice.invoiceNumber || id}.pdf`);
-          return;
-        }
-      }
-
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4'
+      await downloadVisualPdf({
+        invoice,
+        businessProfile,
+        payments,
+        template: selectedTemplate,
+        accentColor: selectedAccent,
+        type
       });
-
-      const pageWidth = pdf.internal.pageSize.getWidth();
-      const pageHeight = pdf.internal.pageSize.getHeight();
-      const margin = 5;
-      const printWidth = pageWidth - (margin * 2);
-
-      if (isMultiPageReceipt) {
-        setExportMode('receipt-p1');
-        await new Promise((resolve) => setTimeout(resolve, 100));
-
-        const elementP1 = invoiceSheetRef.current;
-        if (!elementP1) throw new Error('Invoice sheet element not found');
-
-        const imgDataP1 = await toPng(elementP1, {
-          quality: 1,
-          pixelRatio: 2.5,
-          backgroundColor: '#ffffff'
-        });
-
-        const imgPropsP1 = pdf.getImageProperties(imgDataP1);
-        const printHeightP1 = (imgPropsP1.height * printWidth) / imgPropsP1.width;
-        pdf.addImage(imgDataP1, 'PNG', margin, margin, printWidth, printHeightP1, undefined, 'FAST');
-
-        pdf.addPage();
-        setExportMode('receipt-p2');
-        await new Promise((resolve) => setTimeout(resolve, 100));
-
-        const elementP2 = invoiceSheetRef.current;
-        if (!elementP2) throw new Error('Invoice sheet element not found');
-
-        const imgDataP2 = await toPng(elementP2, {
-          quality: 1,
-          pixelRatio: 2.5,
-          backgroundColor: '#ffffff'
-        });
-
-        const imgPropsP2 = pdf.getImageProperties(imgDataP2);
-        const printHeightP2 = (imgPropsP2.height * printWidth) / imgPropsP2.width;
-        pdf.addImage(imgDataP2, 'PNG', margin, margin, printWidth, printHeightP2, undefined, 'FAST');
-
-        const filename = `Receipt-${invoice.invoiceNumber || id}.pdf`;
-        pdf.save(filename);
-        return;
-      }
-
-      setExportMode(type);
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      const element = invoiceSheetRef.current;
-      if (element) {
-        const imgData = await toPng(element, {
-          quality: 1,
-          pixelRatio: 2.5,
-          backgroundColor: '#ffffff'
-        });
-
-        const imgProps = pdf.getImageProperties(imgData);
-        const printHeight = (imgProps.height * printWidth) / imgProps.width;
-
-        let heightLeft = printHeight;
-        let position = margin;
-
-        pdf.addImage(imgData, 'PNG', margin, position, printWidth, printHeight, undefined, 'FAST');
-        heightLeft -= (pageHeight - margin * 2);
-
-        while (heightLeft > 0) {
-          position = heightLeft - printHeight + margin;
-          pdf.addPage();
-          pdf.addImage(imgData, 'PNG', margin, position, printWidth, printHeight, undefined, 'FAST');
-          heightLeft -= (pageHeight - margin * 2);
-        }
-
-        const prefix = isReceipt ? 'Receipt' : 'Invoice';
-        const filename = `${prefix}-${invoice.invoiceNumber || id}.pdf`;
-        pdf.save(filename);
-        return;
-      }
-
-      await downloadPdfFromBackend(type);
     } catch (err) {
-      console.warn('Direct DOM PDF export failed, falling back to server PDF:', err);
-      try {
-        await downloadPdfFromBackend(type);
-      } catch (fallbackErr) {
-        console.error('Error downloading PDF:', fallbackErr);
-        alert('Failed to download PDF. Please try again.');
-      }
+      console.error('Error downloading PDF:', err);
+      alert('Failed to download PDF. Please try again.');
     } finally {
-      setExportMode(null);
       setDownloadingType(null);
     }
   };
@@ -338,6 +171,8 @@ const InvoiceViewPage = () => {
     : invoice.status === 'Overdue' || invoice.status === 'Cancelled'
     ? 'danger'
     : 'info';
+
+  const resolvedBusinessSnapshot = buildResolvedBusinessSnapshot(invoice, businessProfile);
 
   return (
     <div className="min-h-screen bg-[#F1F5F9] print:bg-white antialiased pb-16 print:pb-0">
@@ -509,44 +344,6 @@ const InvoiceViewPage = () => {
             }`}
           >
             {(() => {
-              const snap = invoice.businessSnapshot || {};
-              const biz = businessProfile || {};
-              const resolvedBankDetails = {
-                bankName: snap.bankDetails?.bankName || biz.bankDetails?.bankName || '',
-                accountNumber: snap.bankDetails?.accountNumber || biz.bankDetails?.accountNumber || '',
-                ifsc: snap.bankDetails?.ifsc || biz.bankDetails?.ifsc || '',
-                branchName: snap.bankDetails?.branchName || biz.bankDetails?.branchName || '',
-                accountName: snap.bankDetails?.accountName || biz.bankDetails?.accountName || '',
-                upiId: snap.bankDetails?.upiId || biz.bankDetails?.upiId || ''
-              };
-
-              const resolvedBusinessSnapshot = {
-                ...biz,
-                ...snap,
-                name: snap.name || biz.name || '',
-                ownerName: snap.ownerName || biz.ownerName || resolvedBankDetails.accountName || '',
-                tagline: snap.tagline || biz.tagline || '',
-                phone: snap.phone || biz.phone || '',
-                alternatePhone: snap.alternatePhone || biz.alternatePhone || '',
-                email: snap.email || biz.email || '',
-                website: snap.website || biz.website || '',
-                logoUrl: snap.logoUrl || biz.logoUrl || '',
-                address: snap.address || biz.address || '',
-                city: snap.city || biz.city || '',
-                state: snap.state || biz.state || '',
-                pinCode: snap.pinCode || biz.pinCode || '',
-                country: snap.country || biz.country || 'India',
-                gstin: snap.gstin || biz.gstin || '',
-                pan: snap.pan || biz.pan || '',
-                bankDetails: resolvedBankDetails,
-                signature: snap.signature || biz.signature || {
-                  url: '',
-                  signerName: snap.ownerName || biz.ownerName || '',
-                  designation: 'Authorized Signatory'
-                },
-                seal: snap.seal || biz.seal || { url: '' }
-              };
-
               const content = (
                 <InvoiceDocumentRenderer
                   invoice={invoice}
@@ -554,7 +351,7 @@ const InvoiceViewPage = () => {
                   payments={payments}
                   template={selectedTemplate}
                   accentColor={selectedAccent}
-                  exportMode={exportMode}
+                  exportMode={null}
                 />
               );
 
@@ -581,6 +378,8 @@ const InvoiceViewPage = () => {
           </div>
         </div>
       </div>
+
+      {pdfExportPortal}
 
       {/* Cancel Invoice Confirmation Modal */}
       {showCancelModal && (
