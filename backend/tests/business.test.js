@@ -222,6 +222,33 @@ test('Phase 5 — Business Profile', async (t) => {
     assert.strictEqual(invalidUpiRes.status, 400, 'Invalid UPI ID format should return 400');
 
     // ===========================
+    // 10. Partial nested update preserves sibling fields (signature.url, bankDetails.branchName) & trims IFSC
+    // ===========================
+    await fetch(`${BASE}/business/profile`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        signature: { url: 'data:image/png;base64,iVBORw0KGgo=', signerName: 'Signer A' }
+      })
+    });
+    const partialRes = await fetch(`${BASE}/business/profile`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        address: 'Shop 4, Main Road',
+        bankDetails: { ifsc: ' hdfc0001234 ' },
+        signature: { signerName: 'Updated Signer A' }
+      })
+    });
+    const partialData = await partialRes.json();
+    assert.strictEqual(partialRes.status, 200, 'Trimmed/lowercase IFSC & partial nested update should succeed');
+    assert.strictEqual(partialData.data.business.address, 'Shop 4, Main Road');
+    assert.strictEqual(partialData.data.business.bankDetails.ifsc, 'HDFC0001234');
+    assert.strictEqual(partialData.data.business.bankDetails.branchName, 'Main Branch', 'Sibling bankDetails.branchName must be preserved');
+    assert.strictEqual(partialData.data.business.signature.url, 'data:image/png;base64,iVBORw0KGgo=', 'Sibling signature.url must be preserved');
+    assert.strictEqual(partialData.data.business.signature.signerName, 'Updated Signer A');
+
+    // ===========================
     // CLEANUP
     // ===========================
     const User = require('../src/models/User');

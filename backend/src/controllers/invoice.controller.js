@@ -41,7 +41,8 @@ const enrichBusinessSnapshot = async (invoiceDoc, businessId) => {
       accountNumber: currentSnapshot.bankDetails?.accountNumber || business.bankDetails?.accountNumber || '',
       ifsc: currentSnapshot.bankDetails?.ifsc || business.bankDetails?.ifsc || '',
       branchName: currentSnapshot.bankDetails?.branchName || business.bankDetails?.branchName || '',
-      accountName: currentSnapshot.bankDetails?.accountName || business.bankDetails?.accountName || ''
+      accountName: currentSnapshot.bankDetails?.accountName || business.bankDetails?.accountName || '',
+      upiId: currentSnapshot.bankDetails?.upiId || business.bankDetails?.upiId || ''
     },
     signature: {
       url: currentSnapshot.signature?.url || business.signature?.url || '',

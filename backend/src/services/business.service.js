@@ -22,16 +22,17 @@ const updateBusinessProfile = async (businessId, updateData) => {
   delete updateData.createdAt;
   delete updateData.updatedAt;
 
-  // Flatten invoiceSettings keys so partial updates preserve sibling preferences (prefix, template, accentColor, notes)
+  // Flatten nested sections so partial updates preserve sibling fields (e.g. signature.url, bankDetails, invoiceSettings)
+  const nestedSections = new Set(['invoiceSettings', 'bankDetails', 'signature', 'seal']);
   const updatePayload = {};
   for (const [key, value] of Object.entries(updateData)) {
-    if (key === 'invoiceSettings' && value && typeof value === 'object' && !Array.isArray(value)) {
+    if (nestedSections.has(key) && value && typeof value === 'object' && !Array.isArray(value)) {
       for (const [subKey, subValue] of Object.entries(value)) {
         if (subValue !== undefined) {
-          updatePayload[`invoiceSettings.${subKey}`] = subValue;
+          updatePayload[`${key}.${subKey}`] = subValue;
         }
       }
-    } else {
+    } else if (value !== undefined) {
       updatePayload[key] = value;
     }
   }

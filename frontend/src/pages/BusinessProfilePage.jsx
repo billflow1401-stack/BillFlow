@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import api from '../api/axios';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
@@ -31,52 +31,54 @@ const BusinessProfilePage = () => {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState({ text: '', type: '', errors: [] });
   const [fieldErrors, setFieldErrors] = useState({});
+  const messageBannerRef = useRef(null);
+
+  const mapBusinessToForm = (biz) => ({
+    name: biz.name || '',
+    ownerName: biz.ownerName || '',
+    tagline: biz.tagline || '',
+    address: biz.address || '',
+    city: biz.city || '',
+    state: biz.state || '',
+    pinCode: biz.pinCode || '',
+    country: biz.country || 'India',
+    gstin: biz.gstin || '',
+    pan: biz.pan || '',
+    phone: biz.phone || '',
+    alternatePhone: biz.alternatePhone || '',
+    email: biz.email || '',
+    website: biz.website || '',
+    logoUrl: biz.logoUrl || '',
+    bankDetails: {
+      bankName: biz.bankDetails?.bankName || '',
+      accountNumber: biz.bankDetails?.accountNumber || '',
+      ifsc: biz.bankDetails?.ifsc || '',
+      branchName: biz.bankDetails?.branchName || '',
+      accountName: biz.bankDetails?.accountName || '',
+      upiId: biz.bankDetails?.upiId || ''
+    },
+    invoiceSettings: {
+      prefix: biz.invoiceSettings?.prefix || 'INV-',
+      defaultDueDays: biz.invoiceSettings?.defaultDueDays ?? 7,
+      notes: biz.invoiceSettings?.notes || '',
+      template: biz.invoiceSettings?.template || 'executive_minimal',
+      accentColor: biz.invoiceSettings?.accentColor || 'indigo'
+    },
+    signature: {
+      url: biz.signature?.url || '',
+      signerName: biz.signature?.signerName || biz.ownerName || '',
+      designation: biz.signature?.designation || 'Authorized Signatory'
+    },
+    seal: {
+      url: biz.seal?.url || ''
+    }
+  });
 
   useEffect(() => {
     const fetchProfile = async () => {
       try {
         const res = await api.get('/business/profile');
-        const biz = res.data.data.business;
-        const loaded = {
-          name: biz.name || '',
-          ownerName: biz.ownerName || '',
-          tagline: biz.tagline || '',
-          address: biz.address || '',
-          city: biz.city || '',
-          state: biz.state || '',
-          pinCode: biz.pinCode || '',
-          country: biz.country || 'India',
-          gstin: biz.gstin || '',
-          pan: biz.pan || '',
-          phone: biz.phone || '',
-          alternatePhone: biz.alternatePhone || '',
-          email: biz.email || '',
-          website: biz.website || '',
-          logoUrl: biz.logoUrl || '',
-          bankDetails: {
-            bankName: biz.bankDetails?.bankName || '',
-            accountNumber: biz.bankDetails?.accountNumber || '',
-            ifsc: biz.bankDetails?.ifsc || '',
-            branchName: biz.bankDetails?.branchName || '',
-            accountName: biz.bankDetails?.accountName || '',
-            upiId: biz.bankDetails?.upiId || ''
-          },
-          invoiceSettings: {
-            prefix: biz.invoiceSettings?.prefix || 'INV-',
-            defaultDueDays: biz.invoiceSettings?.defaultDueDays ?? 7,
-            notes: biz.invoiceSettings?.notes || '',
-            template: biz.invoiceSettings?.template || 'executive_minimal',
-            accentColor: biz.invoiceSettings?.accentColor || 'indigo'
-          },
-          signature: {
-            url: biz.signature?.url || '',
-            signerName: biz.signature?.signerName || biz.ownerName || '',
-            designation: biz.signature?.designation || 'Authorized Signatory'
-          },
-          seal: {
-            url: biz.seal?.url || ''
-          }
-        };
+        const loaded = mapBusinessToForm(res.data.data.business);
         setForm(loaded);
         setSavedSnapshot(JSON.stringify(loaded));
       } catch {
@@ -182,8 +184,48 @@ const BusinessProfilePage = () => {
     setSaving(true);
     setMessage({ text: '', type: '', errors: [] });
     try {
-      await api.patch('/business/profile', form);
-      setSavedSnapshot(JSON.stringify(form));
+      const prevSaved = savedSnapshot ? JSON.parse(savedSnapshot) : null;
+      // Avoid re-uploading multi-MB base64 signature/seal images unless actually modified
+      const payload = {
+        ...form,
+        address: form.address.trim(),
+        city: form.city.trim(),
+        state: form.state.trim(),
+        pinCode: form.pinCode.trim(),
+        country: form.country.trim(),
+        gstin: form.gstin.trim().toUpperCase(),
+        pan: form.pan.trim().toUpperCase(),
+        phone: form.phone.trim(),
+        alternatePhone: form.alternatePhone.trim(),
+        email: form.email.trim(),
+        website: form.website.trim(),
+        bankDetails: {
+          bankName: form.bankDetails.bankName.trim(),
+          accountNumber: form.bankDetails.accountNumber.trim(),
+          ifsc: form.bankDetails.ifsc.trim().toUpperCase(),
+          branchName: form.bankDetails.branchName.trim(),
+          accountName: form.bankDetails.accountName.trim(),
+          upiId: form.bankDetails.upiId.trim()
+        },
+        signature: {
+          signerName: form.signature.signerName.trim(),
+          designation: form.signature.designation.trim(),
+          ...(prevSaved && form.signature.url === prevSaved.signature?.url ? {} : { url: form.signature.url })
+        },
+        seal: {
+          ...(prevSaved && form.seal.url === prevSaved.seal?.url ? {} : { url: form.seal.url })
+        }
+      };
+      if (prevSaved && form.logoUrl === prevSaved.logoUrl) {
+        delete payload.logoUrl;
+      }
+
+      const res = await api.patch('/business/profile', payload);
+      const updatedForm = res.data?.data?.business
+        ? mapBusinessToForm(res.data.data.business)
+        : form;
+      setForm(updatedForm);
+      setSavedSnapshot(JSON.stringify(updatedForm));
       setMessage({ text: 'Profile updated successfully!', type: 'success', errors: [] });
       setFieldErrors({});
     } catch (err) {
@@ -192,6 +234,9 @@ const BusinessProfilePage = () => {
       const msg = formatApiError(err, 'Update failed.');
       const errList = Array.isArray(err.response?.data?.errors) ? err.response.data.errors : [];
       setMessage({ text: msg, type: 'error', errors: errList });
+      setTimeout(() => {
+        messageBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 50);
     } finally {
       setSaving(false);
     }
@@ -303,7 +348,7 @@ const BusinessProfilePage = () => {
       </nav>
 
       {message.text && (
-        <div className={`p-4 rounded-2xl flex items-start gap-3 text-sm shadow-2xs ${
+        <div ref={messageBannerRef} className={`p-4 rounded-2xl flex items-start gap-3 text-sm shadow-2xs ${
           message.type === 'error'
             ? 'bg-rose-50 text-rose-800 border border-rose-200/80'
             : 'bg-emerald-50 text-emerald-800 border border-emerald-200/80'
