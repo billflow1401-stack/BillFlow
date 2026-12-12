@@ -5,33 +5,37 @@ const mongoose = require('mongoose');
 Decimal.set({ precision: 34, rounding: Decimal.ROUND_HALF_UP });
 
 const MONETARY_STRING_REGEX = /^\d+(\.\d{1,2})?$/;
+const SIGNED_MONETARY_STRING_REGEX = /^-?\d+(\.\d{1,2})?$/;
 
 class Money {
   /**
    * Validates and normalizes raw input to a canonical 2-decimal string ("1250.50").
    * Strictly rejects malformed data or excess precision (> 2 decimal places).
    */
-  static parseInput(rawInput, { isOptional = false, fieldName = 'Amount' } = {}) {
+  static parseInput(rawInput, { isOptional = false, allowNegative = false, fieldName = 'Amount' } = {}) {
     if (rawInput === null || rawInput === undefined || rawInput === '') {
       if (isOptional) return null;
       throw new Error(`${fieldName} is required`);
     }
 
     const str = String(rawInput).trim();
+    const pattern = allowNegative ? SIGNED_MONETARY_STRING_REGEX : MONETARY_STRING_REGEX;
 
-    if (!MONETARY_STRING_REGEX.test(str)) {
-      throw new Error(`${fieldName} must be a valid non-negative monetary amount with at most 2 decimal places; received: '${str}'`);
+    if (!pattern.test(str)) {
+      throw new Error(
+        `${fieldName} must be a valid ${allowNegative ? '' : 'non-negative '}monetary amount with at most 2 decimal places; received: '${str}'`
+      );
     }
 
     const d = new Decimal(str);
-    return d.toFixed(2);
+    return d.isZero() ? '0.00' : d.toFixed(2);
   }
 
   /**
    * Converts any monetary input into Mongoose Decimal128.
    * Validates EVERY input, INCLUDING existing Decimal128 instances.
    */
-  static toDecimal128(val, { isOptional = false, fieldName = 'Amount' } = {}) {
+  static toDecimal128(val, { isOptional = false, allowNegative = false, fieldName = 'Amount' } = {}) {
     if (val === null || val === undefined) {
       if (isOptional) return null;
       throw new Error(`${fieldName} is required`);
@@ -41,11 +45,13 @@ class Money {
       ? val.toString()
       : (typeof val === 'object' && val.$numberDecimal ? val.$numberDecimal : String(val).trim());
 
-    if (!MONETARY_STRING_REGEX.test(rawStr)) {
+    const pattern = allowNegative ? SIGNED_MONETARY_STRING_REGEX : MONETARY_STRING_REGEX;
+    if (!pattern.test(rawStr)) {
       throw new Error(`INVALID_DECIMAL128_PRECISION: ${fieldName} Decimal128 value '${rawStr}' exceeds 2 decimal places or is malformed`);
     }
 
-    const canonical = new Decimal(rawStr).toFixed(2);
+    const d = new Decimal(rawStr);
+    const canonical = d.isZero() ? '0.00' : d.toFixed(2);
     return mongoose.Types.Decimal128.fromString(canonical);
   }
 
@@ -53,7 +59,7 @@ class Money {
    * Safely extracts a 2-decimal string from Decimal128, Decimal, or raw object.
    * Validates format without silent truncation.
    */
-  static fromDecimal128(val, { isOptional = false } = {}) {
+  static fromDecimal128(val, { isOptional = false, allowNegative = false } = {}) {
     if (val === null || val === undefined) {
       if (isOptional) return null;
       throw new Error('Monetary amount is missing');
@@ -63,11 +69,13 @@ class Money {
       ? val.toString()
       : (typeof val === 'object' && val.$numberDecimal ? val.$numberDecimal : String(val).trim());
 
-    if (!MONETARY_STRING_REGEX.test(rawStr)) {
+    const pattern = allowNegative ? SIGNED_MONETARY_STRING_REGEX : MONETARY_STRING_REGEX;
+    if (!pattern.test(rawStr)) {
       throw new Error(`INVALID_STORED_MONEY: Persisted value '${rawStr}' violates monetary precision constraint`);
     }
 
-    return new Decimal(rawStr).toFixed(2);
+    const d = new Decimal(rawStr);
+    return d.isZero() ? '0.00' : d.toFixed(2);
   }
 
   /**

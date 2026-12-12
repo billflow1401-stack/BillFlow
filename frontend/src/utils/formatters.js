@@ -46,15 +46,18 @@ export const formatCurrency = (amount, { isOptional = false } = {}) => {
     str = String(amount).trim();
   }
 
-  if (!/^\d+(\.\d{1,2})?$/.test(str)) {
+  if (!/^-?\d+(\.\d{1,2})?$/.test(str)) {
     return '[Invalid Amount]';
   }
 
-  const [intPart, decPart = ''] = str.split('.');
+  const isNeg = str.startsWith('-');
+  const absStr = isNeg ? str.slice(1) : str;
+  const [intPart, decPart = ''] = absStr.split('.');
   const paddedDec = (decPart + '00').slice(0, 2);
   const formattedInt = formatIndianIntegerString(intPart);
+  const showMinus = isNeg && Number(absStr) !== 0;
 
-  return `₹${formattedInt}.${paddedDec}`;
+  return `${showMinus ? '-' : ''}₹${formattedInt}.${paddedDec}`;
 };
 
 /**

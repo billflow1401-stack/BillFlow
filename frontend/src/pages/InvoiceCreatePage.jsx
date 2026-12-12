@@ -380,10 +380,16 @@ const InvoiceCreatePage = () => {
     }
   };
 
+  const isIncompletePrice = (val) => {
+    const s = String(val ?? '').trim();
+    return s === '-' || s === '-.' || s === '.';
+  };
+
   useEffect(() => {
     let ignore = false;
     const validLineItems = lineItems.filter(li => (li.itemId || (li.itemName && li.itemName.trim())) && Number(li.quantity) > 0);
-    if (validLineItems.length > 0) {
+    const hasPendingSign = validLineItems.some(li => isIncompletePrice(li.unitPriceOverride));
+    if (validLineItems.length > 0 && !hasPendingSign) {
       const timerId = setTimeout(() => {
         if (!ignore) {
           calculatePreview(validLineItems, () => ignore);
@@ -393,7 +399,7 @@ const InvoiceCreatePage = () => {
         ignore = true;
         clearTimeout(timerId);
       };
-    } else {
+    } else if (validLineItems.length === 0) {
       queueMicrotask(() => {
         if (!ignore) setPreview(null);
       });
@@ -427,14 +433,19 @@ const InvoiceCreatePage = () => {
         deliveryState: billingMode === 'GST-Registered'
           ? (registeredDeliveryState || undefined)
           : undefined,
-        items: validLineItems.map(li => ({
-          ...(li.itemId ? { itemId: li.itemId } : {}),
-          name: li.itemName ? li.itemName.trim() : undefined,
-          type: li.itemType || 'Product',
-          quantity: Number(li.quantity),
-          discount: li.discount !== '' && li.discount != null ? String(li.discount).trim() : '0.00',
-          ...(li.unitPriceOverride !== '' && li.unitPriceOverride != null && { unitPriceOverride: String(li.unitPriceOverride).trim() })
-        }))
+        items: validLineItems.map(li => {
+          const rawPrice = li.unitPriceOverride !== '' && li.unitPriceOverride != null
+            ? String(li.unitPriceOverride).trim().replace(/\.$/, '')
+            : '';
+          return {
+            ...(li.itemId ? { itemId: li.itemId } : {}),
+            name: li.itemName ? li.itemName.trim() : undefined,
+            type: li.itemType || 'Product',
+            quantity: Number(li.quantity),
+            discount: li.discount !== '' && li.discount != null ? String(li.discount).trim() : '0.00',
+            ...(rawPrice !== '' && rawPrice !== '-' && { unitPriceOverride: rawPrice })
+          };
+        })
       };
 
       const res = await api.post('/invoices/calculate', payload);
@@ -453,6 +464,47 @@ const InvoiceCreatePage = () => {
   const handleLineChange = (index, field, value) => {
     const newItems = [...lineItems];
     newItems[index][field] = value;
+    setLineItems(newItems);
+  };
+
+  const handleUnitPriceChange = (index, rawValue) => {
+    const cleaned = String(rawValue ?? '').replace(/[,\s₹]/g, '');
+    if (cleaned !== '' && !/^-?\d*\.?\d*$/.test(cleaned)) return;
+    const newItems = [...lineItems];
+    newItems[index] = {
+      ...newItems[index],
+      unitPriceOverride: cleaned,
+      ...(cleaned.startsWith('-') ? { discount: 0 } : {})
+    };
+    setLineItems(newItems);
+  };
+
+  const toggleLineDeduction = (index) => {
+    const newItems = [...lineItems];
+    const currentRow = newItems[index];
+    const chosen = items.find(i => i._id === currentRow.itemId);
+    const raw = String(currentRow.unitPriceOverride ?? '').trim();
+    const isCurrentlyDeduction = raw.startsWith('-') || (raw === '' && Number(chosen?.unitPrice || 0) < 0);
+
+    if (isCurrentlyDeduction) {
+      const positiveStr = raw.startsWith('-')
+        ? raw.slice(1)
+        : (chosen ? String(Math.abs(Number(chosen.unitPrice || 0))) : '');
+      newItems[index] = {
+        ...currentRow,
+        unitPriceOverride: positiveStr
+      };
+    } else {
+      const baseStr = raw !== '' ? raw.replace(/^-/, '') : (chosen ? String(chosen.unitPrice) : '');
+      newItems[index] = {
+        ...currentRow,
+        unitPriceOverride: baseStr !== '' ? `-${baseStr}` : '-',
+        discount: 0
+      };
+      setTimeout(() => {
+        document.getElementById(`line-item-price-${index}`)?.focus();
+      }, 0);
+    }
     setLineItems(newItems);
   };
 
@@ -494,18 +546,37 @@ const InvoiceCreatePage = () => {
         : undefined,
       date: toLocalIsoDateTime(date),
       notes,
-      items: validLineItems.map(li => ({
-        ...(li.itemId ? { itemId: li.itemId } : {}),
-        name: li.itemName ? li.itemName.trim() : undefined,
-        type: li.itemType || 'Product',
-        quantity: Number(li.quantity),
-        discount: li.discount !== '' && li.discount != null ? String(li.discount).trim() : '0.00',
-        ...(li.unitPriceOverride !== '' && li.unitPriceOverride != null && { unitPriceOverride: String(li.unitPriceOverride).trim() })
-      }))
+      items: validLineItems.map(li => {
+        const rawPrice = li.unitPriceOverride !== '' && li.unitPriceOverride != null
+          ? String(li.unitPriceOverride).trim().replace(/\.$/, '')
+          : '';
+        return {
+          ...(li.itemId ? { itemId: li.itemId } : {}),
+          name: li.itemName ? li.itemName.trim() : undefined,
+          type: li.itemType || 'Product',
+          quantity: Number(li.quantity),
+          discount: li.discount !== '' && li.discount != null ? String(li.discount).trim() : '0.00',
+          ...(rawPrice !== '' && { unitPriceOverride: rawPrice })
+        };
+      })
     };
   };
 
+  const validateLineInputsBeforeSubmit = () => {
+    const badRow = lineItems.find(li => (li.itemId || (li.itemName && li.itemName.trim())) && isIncompletePrice(li.unitPriceOverride));
+    if (badRow) {
+      setError(`Please enter a numeric unit price for "${badRow.itemName || 'line item'}" (e.g. -2500).`);
+      return false;
+    }
+    if (isNegativeTotal) {
+      setError('Invoice Grand Total cannot be negative. Total deductions cannot exceed billed items.');
+      return false;
+    }
+    return true;
+  };
+
   const saveDraft = async () => {
+    if (!validateLineInputsBeforeSubmit()) return;
     if (billingMode === 'GST-Registered' && !selectedCustomer) {
       setError('Please select a GST-registered customer.');
       return;
@@ -544,6 +615,7 @@ const InvoiceCreatePage = () => {
   };
 
   const finalizeInvoice = async () => {
+    if (!validateLineInputsBeforeSubmit()) return;
     if (billingMode === 'GST-Registered' && !selectedCustomer) {
       setError('Please select a GST-registered customer.');
       return;
@@ -569,6 +641,11 @@ const InvoiceCreatePage = () => {
       if (isAnonymous && !effectiveFinalSettlement) {
         if (grandTotalNum > 0 && Math.abs(amtNum - grandTotalNum) > 0.01) {
           setError('Anonymous walk-in customers must pay the full invoice amount at checkout. Enable "Full & Final Settlement" for agreed verbal discount/round-off, or add customer details for partial payment.');
+          return;
+        }
+      } else if (isZeroTotal) {
+        if (isNaN(amtNum) || Math.abs(amtNum) > 0.009) {
+          setError('Grand Total is ₹0.00 — payment amount must be ₹0.00 or select Pay Later.');
           return;
         }
       } else if (effectiveFinalSettlement) {
@@ -618,30 +695,39 @@ const InvoiceCreatePage = () => {
           ? grandTotal
           : Number(paymentAmount || 0);
 
-        if (amtToPay > 0 || (effectiveFinalSettlement && amtToPay >= 0)) {
+        const isZeroSettlement = Math.abs(grandTotal) <= 0.001 && Math.abs(amtToPay) <= 0.001;
+
+        if (amtToPay > 0 || ((effectiveFinalSettlement || isZeroSettlement) && amtToPay >= 0)) {
           try {
-            const waiverAmount = effectiveFinalSettlement ? Math.max(0, grandTotal - amtToPay) : 0;
-            const defaultNote = effectiveFinalSettlement
-              ? `${settlementReason}${waiverAmount > 0.009 ? ` (Waived ${formatCurrency(waiverAmount)})` : ''}`
-              : (amtToPay >= grandTotal - 0.001 ? 'Full payment at creation' : 'Partial payment at creation');
+            const settleAsFinal = effectiveFinalSettlement || isZeroSettlement;
+            const waiverAmount = settleAsFinal ? Math.max(0, grandTotal - amtToPay) : 0;
+            const defaultNote = isZeroSettlement
+              ? 'Zero-balance invoice settled after item deduction'
+              : settleAsFinal
+                ? `${settlementReason}${waiverAmount > 0.009 ? ` (Waived ${formatCurrency(waiverAmount)})` : ''}`
+                : (amtToPay >= grandTotal - 0.001 ? 'Full payment at creation' : 'Partial payment at creation');
 
             await api.post(`/invoices/${draftId}/payments`, {
               amount: String(amtToPay.toFixed(2)),
-              method: amtToPay === 0 && effectiveFinalSettlement ? 'Settlement Discount' : paymentMethod,
+              method: amtToPay === 0 && settleAsFinal ? 'Settlement Discount' : paymentMethod,
               paymentDate: new Date().toISOString(),
               referenceNumber: paymentReference ? paymentReference.trim() : undefined,
               notes: paymentNotes ? paymentNotes.trim() : defaultNote,
-              isFinalSettlement: effectiveFinalSettlement,
-              settlementReason: effectiveFinalSettlement ? settlementReason : undefined
+              isFinalSettlement: settleAsFinal,
+              settlementReason: settleAsFinal
+                ? (isZeroSettlement ? 'Zero-balance invoice settled after item deduction' : settlementReason)
+                : undefined
             }, {
               headers: {
                 'X-Idempotency-Key': crypto.randomUUID()
               }
             });
 
-            const isFull = effectiveFinalSettlement || amtToPay >= grandTotal - 0.001;
-            const balanceLeft = effectiveFinalSettlement ? 0 : Math.max(0, grandTotal - amtToPay);
-            if (effectiveFinalSettlement && waiverAmount > 0.009) {
+            const isFull = settleAsFinal || amtToPay >= grandTotal - 0.001;
+            const balanceLeft = settleAsFinal ? 0 : Math.max(0, grandTotal - amtToPay);
+            if (isZeroSettlement) {
+              alert(`Invoice Finalized & Settled! Number: ${finalizedInvoice.invoiceNumber} (₹0.00 net balance)`);
+            } else if (settleAsFinal && waiverAmount > 0.009) {
               alert(`Invoice Finalized & Settled in Full! Number: ${finalizedInvoice.invoiceNumber} (${formatCurrency(amtToPay)} collected via ${paymentMethod}, Agreed Waiver: ${formatCurrency(waiverAmount)})`);
             } else if (isFull) {
               alert(`Invoice Finalized & Paid! Number: ${finalizedInvoice.invoiceNumber} (${formatCurrency(amtToPay)} settled in full via ${paymentMethod})`);
@@ -987,17 +1073,27 @@ const InvoiceCreatePage = () => {
   // Action computations for Sticky Summary & Action Deck
   const isRule46Blocked = preview?.taxDecision?.rule46?.thresholdExceeded && !preview.taxDecision?.rule46?.compliant;
   const grandTotalNum = preview?.summary?.grandTotal ? Number(preview.summary.grandTotal) : 0;
+  const isNegativeTotal = preview?.summary?.grandTotal != null && grandTotalNum < -0.001;
+  const isZeroTotal = preview?.summary?.grandTotal != null && Math.abs(grandTotalNum) <= 0.001;
   const amtNum = Number(paymentAmount) || 0;
-  const isPaymentInvalid = paymentMethod !== 'Unpaid' && (
-    paymentAmount === '' || isNaN(amtNum) || (effectiveFinalSettlement ? amtNum < 0 : amtNum <= 0) || (grandTotalNum > 0 && amtNum > grandTotalNum + 0.009)
+  const isPaymentInvalid = isNegativeTotal || (
+    paymentMethod !== 'Unpaid' && (
+      isZeroTotal
+        ? (paymentAmount !== '' && (isNaN(amtNum) || amtNum < 0 || amtNum > 0.009))
+        : (paymentAmount === '' || isNaN(amtNum) || (effectiveFinalSettlement ? amtNum < 0 : amtNum <= 0) || (grandTotalNum > 0 && amtNum > grandTotalNum + 0.009))
+    )
   );
   const waiverAmt = effectiveFinalSettlement && grandTotalNum >= amtNum ? Math.max(0, grandTotalNum - amtNum) : 0;
 
   let finalizeLabel = 'Finalize Invoice';
   if (loading) {
     finalizeLabel = 'Finalizing...';
+  } else if (isNegativeTotal) {
+    finalizeLabel = 'Grand Total Cannot Be Negative';
   } else if (paymentMethod === 'Unpaid') {
     finalizeLabel = 'Finalize Invoice (Unpaid)';
+  } else if (isZeroTotal) {
+    finalizeLabel = 'Finalize & Settle Full (₹0.00)';
   } else if (effectiveFinalSettlement && grandTotalNum > 0) {
     finalizeLabel = waiverAmt > 0.009
       ? `Finalize & Settle Full (₹${amtNum.toFixed(2)} • Waive ₹${waiverAmt.toFixed(2)})`
@@ -1439,15 +1535,22 @@ const InvoiceCreatePage = () => {
                     li.unitPriceOverride != null &&
                     Math.abs(Number(li.unitPriceOverride) - Number(chosen.unitPrice)) > 0.001
                   );
-                  const unitP = Number(li.unitPriceOverride || chosen?.unitPrice || 0);
+                  const rawOverrideStr = String(li.unitPriceOverride ?? '').trim();
+                  const parsedOverride = rawOverrideStr !== '' && !isIncompletePrice(rawOverrideStr) ? Number(rawOverrideStr) : null;
+                  const unitP = parsedOverride !== null ? parsedOverride : Number(chosen?.unitPrice || 0);
+                  const isDeductionRow = rawOverrideStr.startsWith('-') || unitP < 0;
                   const q = Number(li.quantity || 1);
                   const disc = Number(li.discount || 0);
-                  const rowNetEstimate = Math.max(0, (unitP * q) - disc);
+                  const rowNetEstimate = (unitP * q) - disc;
 
                   return (
                     <div
                       key={li._id}
-                      className="bg-slate-50/80 p-3.5 sm:p-4 rounded-2xl border border-slate-200/85 hover:border-slate-300/90 transition-colors space-y-3"
+                      className={`p-3.5 sm:p-4 rounded-2xl border transition-colors space-y-3 ${
+                        isDeductionRow
+                          ? 'bg-rose-50/45 border-rose-200/90 hover:border-rose-300'
+                          : 'bg-slate-50/80 border-slate-200/85 hover:border-slate-300/90'
+                      }`}
                     >
                       {/* Row Top: Index + Combobox + Remove */}
                       <div className="grid grid-cols-12 lg:flex lg:flex-nowrap gap-2.5 sm:gap-3 items-start">
@@ -1456,11 +1559,19 @@ const InvoiceCreatePage = () => {
                             <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                               Item #{index + 1} · Product / Service Name
                             </label>
-                            {rowNetEstimate > 0 && (
+                            {rowNetEstimate > 0 ? (
                               <span className="text-[11px] font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100">
                                 Net: {formatCurrency(rowNetEstimate)}
                               </span>
-                            )}
+                            ) : rowNetEstimate < 0 ? (
+                              <span className="text-[11px] font-mono font-bold text-rose-700 bg-rose-100/80 px-2 py-0.5 rounded-md border border-rose-200">
+                                Deduct: {formatCurrency(rowNetEstimate)}
+                              </span>
+                            ) : isDeductionRow ? (
+                              <span className="text-[11px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
+                                Deduction Mode
+                              </span>
+                            ) : null}
                           </div>
 
                           <div className="relative rounded-xl">
@@ -1595,11 +1706,12 @@ const InvoiceCreatePage = () => {
                           <Input
                             id={`line-item-price-${index}`}
                             label="Unit Price (₹)"
-                            type="number"
-                            step="0.01"
+                            type="text"
+                            inputMode="decimal"
                             value={li.unitPriceOverride}
-                            placeholder={chosen ? String(chosen.unitPrice) : '0.00'}
-                            onChange={e => handleLineChange(index, 'unitPriceOverride', e.target.value)}
+                            placeholder={chosen ? String(chosen.unitPrice) : '0.00 or -2500'}
+                            inputClassName={isDeductionRow ? 'border-rose-300 text-rose-700 font-semibold focus:border-rose-500 focus:ring-rose-500/15' : ''}
+                            onChange={e => handleUnitPriceChange(index, e.target.value)}
                           />
                         </div>
 
@@ -1609,7 +1721,10 @@ const InvoiceCreatePage = () => {
                             label="Discount (₹)"
                             type="number"
                             step="0.01"
+                            min="0"
+                            disabled={isDeductionRow && Number(li.discount || 0) === 0}
                             value={li.discount}
+                            placeholder={isDeductionRow ? 'N/A' : '0'}
                             onChange={e => handleLineChange(index, 'discount', e.target.value)}
                           />
                         </div>
@@ -1676,10 +1791,30 @@ const InvoiceCreatePage = () => {
                             <span>Services</span>
                           </label>
 
+                          <button
+                            type="button"
+                            id={`line-item-deduct-btn-${index}`}
+                            onClick={() => toggleLineDeduction(index)}
+                            title="Toggle deduction / client old-part buyback (negates unit price)"
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer select-none ${
+                              isDeductionRow
+                                ? 'bg-rose-600 text-white border-rose-700 shadow-2xs'
+                                : 'bg-white text-slate-700 border-slate-300 hover:border-rose-300 hover:text-rose-700 hover:bg-rose-50/60'
+                            }`}
+                          >
+                            <span>{isDeductionRow ? '✓ Deducting' : '− Deduct'}</span>
+                          </button>
+
                           {isCustom ? (
-                            <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/80">
-                              On-demand {li.itemType} (auto-adds to catalog)
-                            </span>
+                            isDeductionRow ? (
+                              <span className="text-[11px] font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200/80">
+                                Buyback / Deduction item (not added to catalog)
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/80">
+                                On-demand {li.itemType} (auto-adds to catalog)
+                              </span>
+                            )
                           ) : li.itemId ? (
                             <span className="text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100">
                               ✓ Catalog {li.itemType}
@@ -1880,10 +2015,16 @@ const InvoiceCreatePage = () => {
 
                   <div className="pt-3 mt-2 border-t-2 border-slate-900 flex flex-wrap justify-between items-baseline gap-2">
                     <span className="text-xs font-extrabold uppercase tracking-wider text-slate-900">Grand Total</span>
-                    <span className="text-xl sm:text-2xl font-extrabold font-mono text-indigo-700 tabular-nums">
+                    <span className={`text-xl sm:text-2xl font-extrabold font-mono tabular-nums ${isNegativeTotal ? 'text-rose-600' : 'text-indigo-700'}`}>
                       {formatCurrency(preview.summary.grandTotal)}
                     </span>
                   </div>
+
+                  {isNegativeTotal && (
+                    <div className="p-3 rounded-xl border bg-rose-50 border-rose-300 text-rose-900 text-xs font-semibold leading-snug">
+                      Total deductions exceed billed items. Grand Total must be ₹0.00 or more to save or finalize.
+                    </div>
+                  )}
 
                   {/* Real-time Settlement Plan Badge */}
                   {(() => {
@@ -1981,7 +2122,7 @@ const InvoiceCreatePage = () => {
                     size="md"
                     className="w-full justify-center"
                     onClick={saveDraft}
-                    disabled={loading || (billingMode === 'GST-Registered' && (!selectedCustomer || !!customerError)) || (billingMode === 'General' && isMissingRequiredName)}
+                    disabled={loading || isNegativeTotal || (billingMode === 'GST-Registered' && (!selectedCustomer || !!customerError)) || (billingMode === 'General' && isMissingRequiredName)}
                   >
                     Save Draft
                   </Button>

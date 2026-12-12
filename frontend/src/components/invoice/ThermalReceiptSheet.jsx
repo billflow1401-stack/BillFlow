@@ -159,11 +159,13 @@ const ThermalReceiptSheet = ({
           <span>Total</span>
         </div>
         <div className="divide-y divide-dotted divide-slate-200 mt-1">
-          {items.map((item, idx) => (
+          {items.map((item, idx) => {
+            const isDeduction = Number(item.unitPrice || 0) < 0 || Number(item.lineTotal || 0) < 0;
+            return (
             <div key={idx} className="py-1.5">
               <div className="flex justify-between items-start gap-2">
                 <span className="font-bold text-slate-950 leading-tight">
-                  {idx + 1}. {item.name}
+                  {idx + 1}. {item.name}{isDeduction ? ' [DEDUCT]' : ''}
                 </span>
                 <span className="font-bold text-slate-950 shrink-0 tabular-nums">
                   {formatCurrency(item.lineTotal)}
@@ -182,7 +184,8 @@ const ThermalReceiptSheet = ({
                 </span>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 

@@ -9,7 +9,7 @@ const MONETARY_FIELD_NAMES = new Set([
   'outstandingAmount', 'totalTax', 'paidThisMonth', 'overdueRemindersBalance'
 ]);
 
-const MONETARY_STRING_REGEX = /^\d+(\.\d{1,2})?$/;
+const MONETARY_STRING_REGEX = /^-?\d+(\.\d{1,2})?$/;
 
 /**
  * Validates and serializes a monetary value to a canonical two-decimal string.
@@ -36,7 +36,8 @@ function serializeSingleMonetaryField(val, fieldName) {
     throw new Error(`SERIALIZATION_PRECISION_ERROR: Field '${fieldName}' value '${rawStr}' violates 2-decimal constraint`);
   }
 
-  return new Decimal(rawStr).toFixed(2);
+  const d = new Decimal(rawStr);
+  return d.isZero() ? '0.00' : d.toFixed(2);
 }
 
 /**

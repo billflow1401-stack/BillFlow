@@ -178,8 +178,9 @@ const deductStockForInvoice = async (businessId, invoice, session) => {
   for (let lineIndex = 0; lineIndex < invoice.items.length; lineIndex++) {
     const lineItem = invoice.items[lineIndex];
 
-    // Skip Services — they have no inventory
+    // Skip Services (no inventory) and negative-rate buyback/deduction items
     if (lineItem.type !== 'Product') continue;
+    if (Number(lineItem.unitPrice || 0) < 0) continue;
 
     const quantity = roundQty(lineItem.quantity);
     if (quantity <= 0) continue;
@@ -235,6 +236,7 @@ const deductStockForInvoice = async (businessId, invoice, session) => {
 const restoreStockForCancelledInvoice = async (businessId, invoice, session) => {
   for (const lineItem of invoice.items || []) {
     if (lineItem.type !== 'Product' || !lineItem.itemId) continue;
+    if (Number(lineItem.unitPrice || 0) < 0) continue;
 
     const quantity = roundQty(lineItem.quantity);
     if (quantity <= 0) continue;

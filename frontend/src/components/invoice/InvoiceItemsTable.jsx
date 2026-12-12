@@ -44,7 +44,9 @@ const InvoiceItemsTable = ({ items, template = 'executive_minimal', accentColor 
             </tr>
           </thead>
           <tbody className={isClassic ? 'bg-white divide-y divide-slate-300' : 'bg-white divide-y divide-slate-200/70 print:divide-slate-300'}>
-            {items.map((item, index) => (
+            {items.map((item, index) => {
+              const isDeduction = Number(item.unitPrice || 0) < 0 || Number(item.lineTotal || 0) < 0;
+              return (
               <tr
                 key={index}
                 className={`${isClassic ? 'bg-white divide-x divide-slate-300' : (index % 2 === 0 ? 'bg-white' : 'bg-slate-50/50')}`}
@@ -53,7 +55,14 @@ const InvoiceItemsTable = ({ items, template = 'executive_minimal', accentColor 
                   {index + 1}
                 </td>
                 <td className="px-3 py-2 print:px-1.5 print:py-1 text-slate-900 break-words print:text-[9.5px]">
-                  <div className="font-semibold text-slate-900 leading-tight">{item.name}</div>
+                  <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-900 leading-tight">
+                    <span>{item.name}</span>
+                    {isDeduction && (
+                      <span className="inline-block text-[9.5px] print:text-[8px] font-bold uppercase tracking-wide text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200/80">
+                        Deduction
+                      </span>
+                    )}
+                  </div>
                   {item.description && <div className="text-slate-500 text-[11px] print:text-[8.5px] mt-0.5 leading-tight">{item.description}</div>}
                 </td>
                 <td className="px-3 py-2 print:px-1 print:py-1 text-center font-mono text-slate-600 print:text-[9.5px]">
@@ -62,26 +71,27 @@ const InvoiceItemsTable = ({ items, template = 'executive_minimal', accentColor 
                 <td className="px-3 py-2 print:px-1 print:py-1 text-right font-mono text-slate-900 print:text-[9.5px] whitespace-nowrap">
                   {item.quantity} {item.unit || ''}
                 </td>
-                <td className="px-3 py-2 print:px-1 print:py-1 text-right font-mono text-slate-800 print:text-[9.5px] whitespace-nowrap">
+                <td className={`px-3 py-2 print:px-1 print:py-1 text-right font-mono print:text-[9.5px] whitespace-nowrap ${Number(item.unitPrice || 0) < 0 ? 'text-rose-700 font-semibold' : 'text-slate-800'}`}>
                   {formatCurrency(item.unitPrice)}
                 </td>
                 <td className="px-3 py-2 print:px-1 print:py-1 text-right font-mono text-slate-600 print:text-[9.5px] whitespace-nowrap">
                   {item.discount > 0 ? formatCurrency(item.discount) : '-'}
                 </td>
-                <td className="px-3 py-2 print:px-1 print:py-1 text-right font-mono font-medium text-slate-900 print:text-[9.5px] whitespace-nowrap">
+                <td className={`px-3 py-2 print:px-1 print:py-1 text-right font-mono font-medium print:text-[9.5px] whitespace-nowrap ${Number(item.taxableValue || 0) < 0 ? 'text-rose-700' : 'text-slate-900'}`}>
                   {formatCurrency(item.taxableValue)}
                 </td>
                 <td className="px-3 py-2 print:px-1 print:py-1 text-center font-mono text-slate-600 print:text-[9.5px] whitespace-nowrap">
                   {item.gstRate}%
                 </td>
-                <td className="px-3 py-2 print:px-1 print:py-1 text-right font-mono text-slate-800 print:text-[9.5px] whitespace-nowrap">
+                <td className={`px-3 py-2 print:px-1 print:py-1 text-right font-mono print:text-[9.5px] whitespace-nowrap ${Number(item.taxAmount || 0) < 0 ? 'text-rose-700' : 'text-slate-800'}`}>
                   {formatCurrency(item.taxAmount)}
                 </td>
-                <td className="px-3 py-2 print:px-1 print:py-1 text-right font-mono font-bold text-slate-900 print:text-[9.5px] whitespace-nowrap">
+                <td className={`px-3 py-2 print:px-1 print:py-1 text-right font-mono font-bold print:text-[9.5px] whitespace-nowrap ${isDeduction ? 'text-rose-700' : 'text-slate-900'}`}>
                   {formatCurrency(item.lineTotal)}
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>

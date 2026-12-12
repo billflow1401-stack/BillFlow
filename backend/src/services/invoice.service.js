@@ -343,11 +343,11 @@ const calculateInvoice = async (businessId, optionsOrCustomerId, itemsPayload) =
       };
     }
 
-    // Determine unit price
+    // Determine unit price (negative values allowed for customer buyback / old-parts deductions)
     const rawUnitPrice = payloadItem.unitPriceOverride !== undefined
       ? payloadItem.unitPriceOverride
       : (item.unitPrice || '0.00');
-    const unitPrice = Money.parseInput(rawUnitPrice, { fieldName: 'unitPrice' });
+    const unitPrice = Money.parseInput(rawUnitPrice, { allowNegative: true, fieldName: 'unitPrice' });
     const unitPriceDec = new Decimal(unitPrice);
 
     const quantityDec = new Decimal(payloadItem.quantity);
@@ -358,7 +358,11 @@ const calculateInvoice = async (businessId, optionsOrCustomerId, itemsPayload) =
 
     const grossAmountDec = Money.round(unitPriceDec.times(quantityDec));
 
-    if (discountDec.greaterThan(grossAmountDec)) {
+    if (grossAmountDec.isNegative()) {
+      if (discountDec.greaterThan(0)) {
+        throw new AppError(`Discount cannot be applied to a negative-price deduction item (${item.name})`, 400);
+      }
+    } else if (discountDec.greaterThan(grossAmountDec)) {
       throw new AppError(`Discount (${discount}) cannot be greater than gross amount (${grossAmountDec.toFixed(2)}) for item ${item.name}`, 400);
     }
 
@@ -451,10 +455,14 @@ const calculateInvoice = async (businessId, optionsOrCustomerId, itemsPayload) =
     taxableTotal
   });
 
+  // Normalize -0.00 edge cases across calculated totals
+  const fmtDec = (dec) => (dec.isZero() ? '0.00' : dec.toFixed(2));
+
   // Ensure balance calculation
+  const grandTotalClampedForBalance = grandTotal.isNegative() ? '0.00' : fmtDec(grandTotal);
   const paymentStatus = {
     paidAmount: '0.00',
-    balanceDue: grandTotal.toFixed(2)
+    balanceDue: grandTotalClampedForBalance
   };
 
   return {
@@ -508,14 +516,14 @@ const calculateInvoice = async (businessId, optionsOrCustomerId, itemsPayload) =
     },
     items: itemsSnapshot,
     summary: {
-      subTotal: subTotal.toFixed(2),
-      discountTotal: discountTotal.toFixed(2),
-      taxableTotal: taxableTotal.toFixed(2),
-      cgstTotal: cgstTotal.toFixed(2),
-      sgstTotal: sgstTotal.toFixed(2),
-      igstTotal: igstTotal.toFixed(2),
-      taxTotal: taxTotal.toFixed(2),
-      grandTotal: grandTotal.toFixed(2)
+      subTotal: fmtDec(subTotal),
+      discountTotal: fmtDec(discountTotal),
+      taxableTotal: fmtDec(taxableTotal),
+      cgstTotal: fmtDec(cgstTotal),
+      sgstTotal: fmtDec(sgstTotal),
+      igstTotal: fmtDec(igstTotal),
+      taxTotal: fmtDec(taxTotal),
+      grandTotal: fmtDec(grandTotal)
     },
     paymentStatus
   };
@@ -570,6 +578,10 @@ const createDraftInvoice = async (businessId, payload) => {
     };
 
     const calculatedData = await calculateInvoice(businessId, calcOptions, itemsPayload);
+
+    if (new Decimal(calculatedData.summary.grandTotal).isNegative()) {
+      throw new AppError('Invoice Grand Total cannot be negative. Total deductions cannot exceed billed items.', 400);
+    }
 
     if (effectiveCustomerId && calculatedData.customerSnapshot && calculatedData.customerSnapshot.customerId !== null) {
       calculatedData.customerSnapshot.customerId = effectiveCustomerId;
@@ -676,6 +688,9 @@ const updateDraftInvoice = async (businessId, invoiceId, payload) => {
   }
 
   if (calculatedData) {
+    if (new Decimal(calculatedData.summary.grandTotal).isNegative()) {
+      throw new AppError('Invoice Grand Total cannot be negative. Total deductions cannot exceed billed items.', 400);
+    }
     if (customerId && calculatedData.customerSnapshot && calculatedData.customerSnapshot.customerId !== null) {
       calculatedData.customerSnapshot.customerId = customerId;
     }
@@ -728,6 +743,10 @@ const finalizeInvoice = async (businessId, invoiceId) => {
     throw new AppError(`Cannot finalize invoice in status: ${invoice.status}`, 400);
   }
 
+  if (new Decimal(invoice.summary?.grandTotal || 0).isNegative()) {
+    throw new AppError('Invoice Grand Total cannot be negative. Total deductions cannot exceed billed items.', 400);
+  }
+
   // Rule 46 Verification before finalization:
   // For taxable supply of goods >= ₹50,000 to an unregistered recipient, mandatory recipient details must be recorded.
   const rule46Check = evaluateRule46Compliance({
@@ -759,6 +778,15 @@ const finalizeInvoice = async (businessId, invoiceId) => {
       for (const lineItem of invoice.items) {
         if (!lineItem.itemId) {
           const normalizedName = normalizeItemName(lineItem.name) || 'Custom Item';
+          // Do not auto-add negative buyback/deduction items to the Item catalog or adjust stock
+          if (new Decimal(lineItem.unitPrice || 0).isNegative()) {
+            if (lineItem.name !== normalizedName) {
+              lineItem.name = normalizedName;
+              itemsModified = true;
+            }
+            continue;
+          }
+
           const lineType = lineItem.type === 'Service' ? 'Service' : 'Product';
           const isProduct = lineType === 'Product';
           const nameRegex = buildNormalizedNameRegex(normalizedName);

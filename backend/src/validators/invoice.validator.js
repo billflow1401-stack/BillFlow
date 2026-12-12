@@ -15,16 +15,17 @@ const monetaryInput = (fieldName, defaultValue = undefined) => {
   return defaultValue !== undefined ? schema.default(defaultValue) : schema;
 };
 
-const optionalMonetaryInput = (fieldName) => {
+const optionalMonetaryInput = (fieldName, { allowNegative = false } = {}) => {
+  const pattern = allowNegative ? /^-?\d+(\.\d{1,2})?$/ : /^\d+(\.\d{1,2})?$/;
   return z.union([z.number(), z.string()])
     .refine(val => {
       if (val === null || val === undefined || val === '') return true;
       const str = String(val).trim();
-      return /^\d+(\.\d{1,2})?$/.test(str);
-    }, { message: `${fieldName} must be a valid non-negative monetary amount with at most 2 decimal places` })
+      return pattern.test(str);
+    }, { message: `${fieldName} must be a valid ${allowNegative ? '' : 'non-negative '}monetary amount with at most 2 decimal places` })
     .transform(val => {
       if (val === null || val === undefined || val === '') return undefined;
-      return Money.parseInput(val, { isOptional: true, fieldName });
+      return Money.parseInput(val, { isOptional: true, allowNegative, fieldName });
     })
     .optional();
 };
@@ -40,7 +41,7 @@ const invoiceItemSchema = z.object({
   type: z.enum(['Product', 'Service']).optional().default('Product'),
   quantity: z.number().min(0.001, 'Quantity must be greater than 0').max(999999, 'Quantity too large'),
   discount: monetaryInput('Discount', '0.00'),
-  unitPriceOverride: optionalMonetaryInput('unitPriceOverride')
+  unitPriceOverride: optionalMonetaryInput('unitPriceOverride', { allowNegative: true })
 }).strict().superRefine((data, ctx) => {
   const hasItemId = Boolean(data.itemId && String(data.itemId).trim().length > 0);
   const hasName = Boolean(data.name && String(data.name).trim().length > 0);

@@ -36,25 +36,25 @@ const InvoiceTotals = ({
             </div>
           )}
 
-          {summary.taxTotal > 0 && (
+          {Number(summary.taxTotal) !== 0 && (
             <div className="p-3 print:p-2">
               <h4 className="text-[9.5px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
                 Statutory GST Breakup
               </h4>
               <div className="space-y-1 text-xs print:text-[9.5px] text-slate-700">
-                {Number(summary.cgstTotal) > 0 && (
+                {Number(summary.cgstTotal) !== 0 && (
                   <div className="flex justify-between">
                     <span>Central Tax (CGST):</span>
                     <span className="font-mono font-bold text-slate-900">{formatCurrency(summary.cgstTotal)}</span>
                   </div>
                 )}
-                {Number(summary.sgstTotal) > 0 && (
+                {Number(summary.sgstTotal) !== 0 && (
                   <div className="flex justify-between">
                     <span>State Tax (SGST):</span>
                     <span className="font-mono font-bold text-slate-900">{formatCurrency(summary.sgstTotal)}</span>
                   </div>
                 )}
-                {Number(summary.igstTotal) > 0 && (
+                {Number(summary.igstTotal) !== 0 && (
                   <div className="flex justify-between">
                     <span>Integrated Tax (IGST):</span>
                     <span className="font-mono font-bold text-slate-900">{formatCurrency(summary.igstTotal)}</span>
@@ -140,25 +140,25 @@ const InvoiceTotals = ({
         )}
 
         {/* GST Tax Breakdown */}
-        {summary.taxTotal > 0 && (
+        {Number(summary.taxTotal) !== 0 && (
           <div className="bg-slate-50/80 rounded-xl p-3 border border-slate-200/80 print:bg-transparent print:border print:border-slate-300 print:p-2 print:rounded-none">
             <h4 className="text-[10px] print:text-[8.5px] font-bold text-slate-400 uppercase tracking-wider mb-2">
               GST Tax Breakdown
             </h4>
             <div className="space-y-1.5 text-xs print:text-[9.5px] text-slate-600">
-              {Number(summary.cgstTotal) > 0 && (
+              {Number(summary.cgstTotal) !== 0 && (
                 <div className="flex justify-between">
                   <span>Central GST (CGST):</span>
                   <span className="font-semibold text-slate-900 font-mono">{formatCurrency(summary.cgstTotal)}</span>
                 </div>
               )}
-              {Number(summary.sgstTotal) > 0 && (
+              {Number(summary.sgstTotal) !== 0 && (
                 <div className="flex justify-between">
                   <span>State GST (SGST):</span>
                   <span className="font-semibold text-slate-900 font-mono">{formatCurrency(summary.sgstTotal)}</span>
                 </div>
               )}
-              {Number(summary.igstTotal) > 0 && (
+              {Number(summary.igstTotal) !== 0 && (
                 <div className="flex justify-between">
                   <span>Integrated GST (IGST):</span>
                   <span className="font-semibold text-slate-900 font-mono">{formatCurrency(summary.igstTotal)}</span>

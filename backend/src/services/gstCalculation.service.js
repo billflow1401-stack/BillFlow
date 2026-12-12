@@ -44,7 +44,7 @@ const validateInput = (input) => {
 
   // Validate amount format without silent rounding
   try {
-    Money.parseInput(rawAmount, { fieldName: 'Amount' });
+    Money.parseInput(rawAmount, { allowNegative: true, fieldName: 'Amount' });
   } catch (err) {
     throw new AppError(err.message, 400);
   }
@@ -70,7 +70,7 @@ const calculateGST = (input) => {
   validateInput(input);
 
   const rawAmount = input.amount !== undefined ? input.amount : input.amountPaise;
-  const parsedAmountStr = Money.parseInput(rawAmount, { fieldName: 'Amount' });
+  const parsedAmountStr = Money.parseInput(rawAmount, { allowNegative: true, fieldName: 'Amount' });
   const amt = new Decimal(parsedAmountStr);
   const rate = new Decimal(input.gstRate || 0);
   const pricingMode = input.pricingMode;
@@ -79,7 +79,7 @@ const calculateGST = (input) => {
 
   // Non-taxable treatments or 0% GST rate
   if (taxTreatment !== TAX_TREATMENT.TAXABLE || rate.isZero()) {
-    const canonicalAmt = amt.toFixed(2);
+    const canonicalAmt = amt.isZero() ? '0.00' : amt.toFixed(2);
     return {
       taxableAmount: canonicalAmt,
       cgst: '0.00',
@@ -107,27 +107,29 @@ const calculateGST = (input) => {
     totalGST = Money.round(amt.minus(taxableAmount));
   }
 
+  const normalizeZero = (d) => (d.isZero() ? '0.00' : d.toFixed(2));
+
   let cgst = '0.00';
   let sgst = '0.00';
   let igst = '0.00';
 
   if (supplyType === SUPPLY_TYPE.INTRA_STATE) {
     const split = Money.splitGst(totalGST);
-    cgst = split.cgst;
-    sgst = split.sgst;
+    cgst = split.cgst === '-0.00' ? '0.00' : split.cgst;
+    sgst = split.sgst === '-0.00' ? '0.00' : split.sgst;
   } else {
-    igst = totalGST.toFixed(2);
+    igst = normalizeZero(totalGST);
   }
 
   const total = Money.round(taxableAmount.plus(totalGST));
 
   return {
-    taxableAmount: taxableAmount.toFixed(2),
+    taxableAmount: normalizeZero(taxableAmount),
     cgst,
     sgst,
     igst,
-    totalGST: totalGST.toFixed(2),
-    total: total.toFixed(2),
+    totalGST: normalizeZero(totalGST),
+    total: normalizeZero(total),
     gstRate: rate.toNumber(),
     effectiveGstRate: rate.toNumber(),
     pricingMode,
